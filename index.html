@@ -29,10 +29,6 @@
     --neon:#ff3d5e; --neonrgb:255,61,94;
     --ball1:#5e1428; --ball2:#330a16; --ball3:#1a040b;
   }
-  body.theme-scan {
-    --neon:#ffb84d; --neonrgb:255,184,77;
-    --ball1:#5e4514; --ball2:#33260a; --ball3:#1a1204;
-  }
   body {
     --line:rgba(var(--neonrgb),.16);
     --line-strong:rgba(var(--neonrgb),.45);
@@ -67,7 +63,6 @@
   .tab[data-tab="loto"]   { --tc:#3aff9e; --tcr:58,255,158; }
   .tab[data-tab="quatro"] { --tc:#c47dff; --tcr:196,125,255; }
   .tab[data-tab="gen"]    { --tc:#ff3d5e; --tcr:255,61,94; }
-  .tab[data-tab="scan"]   { --tc:#ffb84d; --tcr:255,184,77; }
   .tab:hover { color:var(--txt); }
   .tab.active {
     color:var(--tc); border-color:var(--tc);
@@ -211,32 +206,6 @@
     --line:rgba(196,125,255,.16); --line-strong:rgba(196,125,255,.45);
   }
 
-  /* ------- scanner de ticket ------- */
-  #scanVideo { width:100%; border-radius:12px; border:1px solid var(--line-strong);
-               box-shadow:0 0 14px rgba(var(--neonrgb),.25); margin-bottom:12px; }
-  .scanbtns { display:flex; gap:10px; flex-wrap:wrap; }
-  .filebtn {
-    display:inline-block; background:rgba(10,20,38,.85); color:var(--txt);
-    border:1px solid var(--line-strong); border-radius:10px; padding:10px 16px;
-    font-size:.92rem; cursor:pointer; transition:box-shadow .2s;
-  }
-  .filebtn:hover { box-shadow:var(--glow); }
-  .scanmsg { color:var(--muted); font-size:.78rem; margin-top:10px; min-height:16px; }
-  .scanform { display:grid; gap:10px; }
-  .scanform label { display:flex; flex-direction:column; gap:6px; font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; }
-  .scanform input[type=text] {
-    background:rgba(10,20,38,.85); color:var(--txt); border:1px solid var(--line-strong);
-    border-radius:10px; padding:10px 14px; font-size:1rem; letter-spacing:.06em;
-  }
-  .scanform input[type=text]:focus { outline:none; box-shadow:var(--glow); }
-  .rawbox { margin-top:12px; padding:10px 12px; border:1px dashed var(--line-strong); border-radius:10px;
-            color:var(--muted); font-size:.7rem; word-break:break-all;
-            font-family:ui-monospace,Consolas,monospace; }
-  .verdict { font-size:1.2rem; font-weight:800; text-align:center; margin:16px 0 4px; letter-spacing:.04em; }
-  .verdict.win  { color:#3aff9e; text-shadow:0 0 14px rgba(58,255,158,.6); }
-  .verdict.lose { color:#ff5d7a; text-shadow:0 0 14px rgba(255,61,94,.45); }
-  .verdict.info { color:var(--neon); text-shadow:0 0 12px rgba(var(--neonrgb),.5); }
-
   /* ------- prédiction (Keno) ------- */
   .pgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
   .pcell { text-align:center; }
@@ -276,7 +245,6 @@
     <button class="tab" data-tab="loto">Loto</button>
     <button class="tab" data-tab="quatro">Quatro</button>
     <button class="tab" data-tab="gen">Random</button>
-    <button class="tab" data-tab="scan">Scan</button>
   </nav>
 
   <!-- barre de contrôle commune aux trois jeux -->
@@ -325,43 +293,6 @@
     </section>
     <section id="tab-gen" hidden>
       <div id="genList"></div>
-    </section>
-    <section id="tab-scan" hidden>
-      <div class="panel">
-        <div class="phead"><h2>📷 Lecture du ticket</h2>
-          <span class="fsub">scannez le code Data Matrix / QR imprimé sur le reçu, ou photographiez-le</span></div>
-        <video id="scanVideo" playsinline muted hidden></video>
-        <div class="scanbtns">
-          <button class="primary" id="scanStart">📷 Scanner (caméra)</button>
-          <label class="filebtn">🖼️ Photo du ticket
-            <input type="file" id="scanFile" accept="image/*" capture="environment" hidden></label>
-          <button id="scanStop" hidden>✕ Arrêter</button>
-        </div>
-        <div class="scanmsg" id="scanMsg"></div>
-        <div id="scanRawBox" class="rawbox" hidden></div>
-      </div>
-      <div class="panel">
-        <div class="phead"><h2>🎫 Vérification</h2>
-          <span class="fsub">corrigez si besoin, puis vérifiez</span></div>
-        <div class="scanform">
-          <label>Jeu
-            <select id="scanGame">
-              <option value="keno">Keno</option>
-              <option value="loto">Loto</option>
-              <option value="quatro">Quatro</option>
-            </select>
-          </label>
-          <label>Numéros joués
-            <input id="scanNums" type="text" inputmode="numeric" autocomplete="off"
-                   placeholder="ex : 5 12 33 47 60 (Quatro : 4 chiffres)">
-          </label>
-          <label>Tirage à comparer
-            <select id="scanDraw"><option value="">dernier tirage (auto)</option></select>
-          </label>
-          <button class="primary" id="scanVerify">Vérifier le ticket</button>
-        </div>
-        <div id="scanResult"></div>
-      </div>
     </section>
   </div>
   <footer>Données non officielles, récupérées directement depuis eloterie.ma depuis votre navigateur.
@@ -537,7 +468,6 @@ const TABS = {
   loto:   { name:'LOTO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · lundi, mercredi et samedi à 21h' },
   quatro: { name:'QUATRO', tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage par heure (09h → minuit)' },
   gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
-  scan:   { name:'SCAN',   tail:'TICKET', sub:'lisez le code Data Matrix / QR de votre reçu et comparez-le au tirage officiel' },
 };
 
 function ball(n, hot, cls){
@@ -835,275 +765,11 @@ function renderGen(game){
     + ' · générées à ' + new Date().toLocaleTimeString('fr-FR');
 }
 
-/* ---------- SCANNER DE TICKET ---------- */
-let scanStream = null, scanTimer = 0, scanIds = [];
-const scanCanvas = document.createElement('canvas');
-
-const scanMsg = h => { $('#scanMsg').innerHTML = h; };
-
-function stopScanCam(){
-  if (scanTimer){ clearTimeout(scanTimer); scanTimer = 0; }
-  if (scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
-  const v = $('#scanVideo');
-  v.srcObject = null; v.hidden = true;
-  $('#scanStart').hidden = false; $('#scanStop').hidden = true;
-}
-
-// décodeur : BarcodeDetector natif si dispo (Data Matrix + QR), sinon ZXing chargé à la demande.
-// Les tickets eloterie.ma utilisent du Data Matrix ECC200 — jsQR ne le lit pas (QR uniquement),
-// d'où le recours à ZXing qui couvre les deux formats.
-const WANTED_FORMATS = ['data_matrix', 'qr_code'];
-async function ensureZXing(){
-  if (window.ZXing) return true;
-  try {
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
-      s.onload = res; s.onerror = rej;
-      document.head.appendChild(s);
-    });
-    return !!window.ZXing;
-  } catch (e){ return false; }
-}
-async function nativeDetector(){
-  if (!('BarcodeDetector' in window)) return null;
-  try {
-    const f = await BarcodeDetector.getSupportedFormats();
-    const formats = WANTED_FORMATS.filter(x => f.includes(x));
-    return formats.length ? new BarcodeDetector({ formats }) : null;
-  } catch (e){ return null; }
-}
-let zxingReader = null;
-function getZxingReader(){
-  if (zxingReader) return zxingReader;
-  const hints = new Map();
-  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE]);
-  zxingReader = new ZXing.MultiFormatReader();
-  zxingReader.setHints(hints);
-  return zxingReader;
-}
-// décode une source (video ou ImageBitmap) via canvas + ZXing ; réduit les grandes images
-function zxingDecode(src, w, h){
-  const scale = Math.min(1, 1200 / Math.max(w, h));
-  const cw = Math.round(w * scale), ch = Math.round(h * scale);
-  const pad = 16;   // marge blanche (quiet zone) — nécessaire si le cadrage est très serré sur le code
-  const W = cw + pad * 2, H = ch + pad * 2;
-  scanCanvas.width = W; scanCanvas.height = H;
-  const ctx = scanCanvas.getContext('2d', { willReadFrequently:true });
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
-  ctx.drawImage(src, pad, pad, cw, ch);
-  const d = ctx.getImageData(0, 0, W, H);
-  // ZXing.RGBLuminanceSource attend un buffer déjà en niveaux de gris (1 octet/pixel),
-  // pas les octets RGBA bruts du canvas — d'où la conversion manuelle ci-dessous.
-  const gray = new Uint8ClampedArray(W * H);
-  for (let i = 0, j = 0; i < gray.length; i++, j += 4){
-    gray[i] = (d.data[j] * 0.299 + d.data[j+1] * 0.587 + d.data[j+2] * 0.114) | 0;
-  }
-  try {
-    const luminance = new ZXing.RGBLuminanceSource(gray, W, H);
-    const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminance));
-    return getZxingReader().decode(bitmap).getText();
-  } catch (e){ return null; }   // pas de code détecté sur cette image/frame
-}
-// Un Data Matrix GS1 peut contenir des séparateurs de champ non imprimables (FNC1/GS) :
-// on les neutralise pour l'affichage et pour ne pas casser l'extraction par regex.
-const sanitizeScan = t => t.replace(/[\x00-\x1f\x7f]/g, ' ');
-
-async function startScan(){
-  scanMsg('');
-  // La caméra live (getUserMedia) exige un contexte sécurisé : HTTPS ou "localhost".
-  // Sur un fichier ouvert en file:// ou une IP locale en http://, Chrome bloque l'accès sans erreur claire.
-  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    scanMsg('⚠️ La caméra en direct exige une page servie en HTTPS (ou sur localhost) — '
-      + 'ce fichier ouvert directement ne le permet pas sur téléphone. '
-      + 'Utilisez « 🖼️ Photo du ticket » ci-contre (fonctionne toujours), '
-      + 'ou hébergez cette page en HTTPS pour activer le scan en direct.');
-    return;
-  }
-  try {
-    scanStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } });
-  } catch (e){
-    const why = e.name === 'NotAllowedError' ? 'permission caméra refusée — vérifiez les autorisations du site'
-      : e.name === 'NotFoundError' ? 'aucune caméra détectée'
-      : e.name;
-    scanMsg('Caméra indisponible (' + why + '). Utilisez « Photo du ticket » ou saisissez vos numéros à la main.');
-    return;
-  }
-  const v = $('#scanVideo');
-  v.srcObject = scanStream; v.hidden = false;
-  await v.play();
-  $('#scanStart').hidden = true; $('#scanStop').hidden = false;
-  const det = await nativeDetector();
-  if (!det && !(await ensureZXing())){
-    scanMsg('Décodeur indisponible (hors ligne ?). Utilisez la saisie manuelle.');
-    stopScanCam(); return;
-  }
-  scanMsg('<span class="spin"></span> visez le code du ticket (Data Matrix ou QR)…');
-  const tick = async () => {
-    if (!scanStream) return;
-    let text = null;
-    try {
-      if (det){
-        const codes = await det.detect(v);
-        if (codes.length) text = codes[0].rawValue;
-      } else if (v.videoWidth){
-        text = zxingDecode(v, v.videoWidth, v.videoHeight);
-      }
-    } catch (e){ /* frame suivante */ }
-    if (text){ stopScanCam(); onScanText(text); return; }
-    scanTimer = setTimeout(tick, 180);
-  };
-  tick();
-}
-
-async function scanPhoto(file){
-  scanMsg('<span class="spin"></span> analyse de la photo…');
-  try {
-    const bmp = await createImageBitmap(file);
-    let text = null;
-    const det = await nativeDetector();
-    if (det){ try { const c = await det.detect(bmp); if (c.length) text = c[0].rawValue; } catch (e){} }
-    if (!text && await ensureZXing()) text = zxingDecode(bmp, bmp.width, bmp.height);
-    if (text) onScanText(text);
-    else scanMsg('Aucun code lisible sur cette photo. Réessayez de plus près, bien à plat et bien éclairé.');
-  } catch (e){ scanMsg('Impossible de lire cette image.'); }
-}
-
-// Extraction heuristique : jeu, numéros joués, candidats n° de tirage.
-// Le format exact des codes eloterie.ma (Data Matrix ECC200) n'est pas documenté publiquement :
-// tout reste modifiable avant vérification.
-function onScanText(rawText){
-  const text = sanitizeScan(rawText);
-  const raw = $('#scanRawBox');
-  raw.hidden = false;
-  raw.textContent = 'Contenu du code : ' + text;
-  if (/keno/i.test(text)) $('#scanGame').value = 'keno';
-  else if (/quatro/i.test(text)) $('#scanGame').value = 'quatro';
-  else if (/lot(t?)o/i.test(text)) $('#scanGame').value = 'loto';
-  const game = $('#scanGame').value;
-  // retire dates et heures pour ne pas polluer les numéros (2026-07-04, 04/07/2026, 21:00, 21h00…)
-  const cleaned = text
-    .replace(/\d{4}-\d{1,2}-\d{1,2}/g, ' ')
-    .replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, ' ')
-    .replace(/\d{1,2}[:hH]\d{2}(:\d{2})?/g, ' ');
-  let nums = [];
-  if (game === 'quatro'){
-    const m = cleaned.match(/\b\d{4}\b/);
-    if (m) nums = m[0].split('').map(Number);
-  } else {
-    const max = game === 'keno' ? 80 : 49, lim = game === 'keno' ? 10 : 6;
-    for (const t of (cleaned.match(/\b\d{1,2}\b/g) || [])){
-      const n = +t;
-      if (n >= 1 && n <= max && !nums.includes(n)) nums.push(n);
-    }
-    nums = nums.slice(0, lim);
-  }
-  if (nums.length) $('#scanNums').value = nums.join(' ');
-  scanIds = text.match(/\b\d{2,7}\b/g) || [];
-  scanMsg('Code décodé ✓ — vérifiez le jeu et les numéros extraits ci-dessous, corrigez si besoin, puis cliquez « Vérifier ».');
-}
-
-function parsePlayed(game){
-  const v = $('#scanNums').value;
-  if (game === 'quatro'){
-    const ds = (v.match(/\d/g) || []).map(Number);
-    return ds.length === 4 ? ds : [];
-  }
-  const max = game === 'keno' ? 80 : 49, lim = game === 'keno' ? 10 : 6;
-  const out = [];
-  for (const t of (v.match(/\d+/g) || [])){
-    const n = +t;
-    if (n >= 1 && n <= max && !out.includes(n)) out.push(n);
-  }
-  return out.slice(0, lim);
-}
-
-function renderTicket(game, played, draw){
-  const when = '#' + draw.draw + (draw.date ? ' · ' + draw.date : '') + ' · ' + draw.time;
-  let inner = '', verdict = '', cls = 'info', detail = '';
-  if (game === 'quatro'){
-    const d = draw.digits;
-    const pos = played.map((x,i) => x === d[i]);
-    const npos = pos.filter(Boolean).length;
-    const perm4 = [...played].sort().join() === [...d].sort().join();
-    const last3 = played.slice(1).join() === d.slice(1).join();
-    const last2 = played.slice(2).join() === d.slice(2).join();
-    const win = npos === 4 || perm4 || last3 || last2;
-    verdict = win ? '🎉 GAGNANT' : '✗ Perdant';
-    cls = win ? 'win' : 'lose';
-    detail = npos === 4 ? 'les 4 chiffres dans l\'ordre !'
-      : perm4 ? 'les 4 chiffres dans le désordre'
-      : last3 ? 'les 3 derniers chiffres dans l\'ordre'
-      : last2 ? 'les 2 derniers chiffres dans l\'ordre'
-      : npos + ' chiffre(s) en bonne position';
-    inner = '<div class="fsub">Vos chiffres</div><div class="qballs">'
-      + played.map((x,i) => '<div class="ball' + (pos[i] ? ' hot' : '') + '">' + x + '</div>').join('') + '</div>'
-      + '<div class="fsub" style="margin-top:12px">Tirage</div><div class="qballs">'
-      + d.map(x => '<div class="ball">' + x + '</div>').join('') + '</div>';
-  } else {
-    const drawn = game === 'keno' ? draw.numbers : draw.main;
-    const set = new Set(drawn);
-    const hits = played.filter(n => set.has(n));
-    if (game === 'loto'){
-      const compHit = draw.comp != null && played.includes(draw.comp);
-      const win = hits.length >= 3;
-      verdict = win ? '🎉 GAGNANT · ' + hits.length + ' numéros' + (compHit ? ' + complémentaire' : '')
-                    : '✗ Perdant · ' + hits.length + ' numéro(s) trouvé(s)';
-      cls = win ? 'win' : 'lose';
-      detail = 'au Loto, un gain démarre à 3 bons numéros';
-    } else {
-      verdict = '🎯 ' + hits.length + ' / ' + played.length + ' numéros trouvés';
-      cls = hits.length ? 'info' : 'lose';
-      detail = 'au Keno, le gain dépend du barème officiel (nombre de numéros joués et trouvés)';
-    }
-    inner = '<div class="fsub">Vos numéros</div><div class="lrow">'
-      + played.map(n => '<div class="ball' + (set.has(n) ? ' hot' : '') + '">' + n + '</div>').join('') + '</div>'
-      + '<div class="fsub" style="margin-top:12px">Numéros du tirage</div>'
-      + (game === 'keno'
-        ? '<div class="balls">' + drawn.map(n => '<div class="ball' + (played.includes(n) ? ' hot' : '') + '">' + n + '</div>').join('') + '</div>'
-        : '<div class="lrow">' + drawn.map(n => '<div class="ball' + (played.includes(n) ? ' hot' : '') + '">' + n + '</div>').join('')
-          + (draw.comp != null ? '<span class="plus">+</span><div class="ball comp">' + draw.comp + '</div>' : '') + '</div>');
-  }
-  return '<div class="panel gset-' + game + '"><div class="phead"><h2>Résultat</h2>'
-    + '<span class="fsub">tirage ' + when + '</span></div>' + inner
-    + '<div class="verdict ' + cls + '">' + verdict + '</div>'
-    + '<div class="warn">' + detail + ' · Vérification indicative : seul le reçu contrôlé en point de vente fait foi.</div></div>';
-}
-
-async function verifyTicket(){
-  const game = $('#scanGame').value;
-  const played = parsePlayed(game);
-  const box = $('#scanResult');
-  const need = game === 'quatro' ? '4 chiffres (0–9)' : game === 'loto' ? '6 numéros entre 1 et 49' : 'de 1 à 10 numéros entre 1 et 80';
-  if (!played.length || (game === 'quatro' && played.length !== 4) || (game === 'loto' && played.length !== 6)){
-    box.innerHTML = '<div class="err">Numéros joués invalides — il faut ' + need + '.</div>';
-    return;
-  }
-  box.innerHTML = '<div class="empty"><span class="spin"></span> récupération des tirages…</div>';
-  let draws = [];
-  try {
-    if (game === 'keno') draws = (await collectLatest(12)).draws;
-    else if (game === 'loto') draws = (await collectLoto(8)).draws;
-    else draws = (await collectQuatro(12)).draws;
-  } catch (e){ box.innerHTML = '<div class="err">Erreur réseau : ' + e.message + '</div>'; return; }
-  if (!draws.length){ box.innerHTML = '<div class="err">Aucun tirage disponible.</div>'; return; }
-  // (re)remplit la liste des tirages en conservant le choix courant
-  const sel = $('#scanDraw');
-  const prev = sel.value;
-  sel.innerHTML = '<option value="">dernier tirage (auto)</option>'
-    + draws.map(d => '<option value="' + d.draw + '">#' + d.draw + ' · ' + (d.date ? d.date + ' ' : '') + d.time + '</option>').join('');
-  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
-  let draw = sel.value ? draws.find(d => String(d.draw) === sel.value) : null;
-  if (!draw && scanIds.length) draw = draws.find(d => scanIds.includes(String(d.draw)));   // n° de tirage lu dans le QR
-  if (!draw) draw = draws[0];
-  box.innerHTML = renderTicket(game, played, draw);
-}
-
 /* ---------- onglets & orchestration ---------- */
 const getCount = () => parseInt($('#count').value, 10);
 
 function loadActive(){
-  if (currentTab === 'gen' || currentTab === 'scan') return;   // onglets sans rafraîchissement auto
+  if (currentTab === 'gen') return;   // onglet sans rafraîchissement auto
   if (currentTab === 'keno') loadKeno();
   else if (currentTab === 'loto') loadLoto();
   else loadQuatro();
@@ -1111,19 +777,18 @@ function loadActive(){
 
 function switchTab(tab){
   if (tab === currentTab) return;
-  if (currentTab === 'scan') stopScanCam();   // coupe la caméra en quittant l'onglet
   currentTab = tab;
   document.body.className = 'theme-' + tab;
   $('#gameName').textContent = TABS[tab].name;
   $('#gameTail').textContent = TABS[tab].tail;
   $('#gameSub').textContent = TABS[tab].sub;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  for (const t of ['keno','loto','quatro','gen','scan']) $('#tab-' + t).hidden = (t !== tab);
-  $('#bar-draws').hidden = (tab === 'gen' || tab === 'scan');
+  for (const t of ['keno','loto','quatro','gen']) $('#tab-' + t).hidden = (t !== tab);
+  $('#bar-draws').hidden = (tab === 'gen');
   $('#bar-gen').hidden = (tab !== 'gen');
   $('#status').textContent = '';
   if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
-  else if (tab !== 'scan' && !loadedOnce[tab]) loadActive();
+  else if (!loadedOnce[tab]) loadActive();
 }
 
 // Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif,
@@ -1145,10 +810,6 @@ $('#genKeno').onclick = () => renderGen('keno');
 $('#genLoto').onclick = () => renderGen('loto');
 $('#genQuatro').onclick = () => renderGen('quatro');
 $('#genCount').onchange = () => renderGen('keno');
-$('#scanStart').onclick = startScan;
-$('#scanStop').onclick = stopScanCam;
-$('#scanFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scanPhoto(f); };
-$('#scanVerify').onclick = verifyTicket;
 
 loadKeno(); schedule();
 </script>
