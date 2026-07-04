@@ -329,7 +329,7 @@
     <section id="tab-scan" hidden>
       <div class="panel">
         <div class="phead"><h2>📷 Lecture du ticket</h2>
-          <span class="fsub">scannez le QR code imprimé sur le reçu, ou photographiez-le</span></div>
+          <span class="fsub">scannez le code Data Matrix / QR imprimé sur le reçu, ou photographiez-le</span></div>
         <video id="scanVideo" playsinline muted hidden></video>
         <div class="scanbtns">
           <button class="primary" id="scanStart">📷 Scanner (caméra)</button>
@@ -537,7 +537,7 @@ const TABS = {
   loto:   { name:'LOTO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · lundi, mercredi et samedi à 21h' },
   quatro: { name:'QUATRO', tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage par heure (09h → minuit)' },
   gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
-  scan:   { name:'SCAN',   tail:'TICKET', sub:'lisez le QR code de votre reçu et comparez-le au tirage officiel' },
+  scan:   { name:'SCAN',   tail:'TICKET', sub:'lisez le code Data Matrix / QR de votre reçu et comparez-le au tirage officiel' },
 };
 
 function ball(n, hot, cls){
@@ -849,37 +849,65 @@ function stopScanCam(){
   $('#scanStart').hidden = false; $('#scanStop').hidden = true;
 }
 
-// décodeur : BarcodeDetector natif si dispo, sinon jsQR chargé à la demande
-async function ensureJsQR(){
-  if (window.jsQR) return true;
+// décodeur : BarcodeDetector natif si dispo (Data Matrix + QR), sinon ZXing chargé à la demande.
+// Les tickets eloterie.ma utilisent du Data Matrix ECC200 — jsQR ne le lit pas (QR uniquement),
+// d'où le recours à ZXing qui couvre les deux formats.
+const WANTED_FORMATS = ['data_matrix', 'qr_code'];
+async function ensureZXing(){
+  if (window.ZXing) return true;
   try {
     await new Promise((res, rej) => {
       const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
       s.onload = res; s.onerror = rej;
       document.head.appendChild(s);
     });
-    return !!window.jsQR;
+    return !!window.ZXing;
   } catch (e){ return false; }
 }
 async function nativeDetector(){
   if (!('BarcodeDetector' in window)) return null;
   try {
     const f = await BarcodeDetector.getSupportedFormats();
-    return f.includes('qr_code') ? new BarcodeDetector({ formats:['qr_code'] }) : null;
+    const formats = WANTED_FORMATS.filter(x => f.includes(x));
+    return formats.length ? new BarcodeDetector({ formats }) : null;
   } catch (e){ return null; }
 }
-// décode une source (video ou ImageBitmap) via canvas + jsQR ; réduit les grandes images
-function jsqrDecode(src, w, h){
+let zxingReader = null;
+function getZxingReader(){
+  if (zxingReader) return zxingReader;
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.DATA_MATRIX, ZXing.BarcodeFormat.QR_CODE]);
+  zxingReader = new ZXing.MultiFormatReader();
+  zxingReader.setHints(hints);
+  return zxingReader;
+}
+// décode une source (video ou ImageBitmap) via canvas + ZXing ; réduit les grandes images
+function zxingDecode(src, w, h){
   const scale = Math.min(1, 1200 / Math.max(w, h));
   const cw = Math.round(w * scale), ch = Math.round(h * scale);
-  scanCanvas.width = cw; scanCanvas.height = ch;
+  const pad = 16;   // marge blanche (quiet zone) — nécessaire si le cadrage est très serré sur le code
+  const W = cw + pad * 2, H = ch + pad * 2;
+  scanCanvas.width = W; scanCanvas.height = H;
   const ctx = scanCanvas.getContext('2d', { willReadFrequently:true });
-  ctx.drawImage(src, 0, 0, cw, ch);
-  const d = ctx.getImageData(0, 0, cw, ch);
-  const r = jsQR(d.data, cw, ch);
-  return r ? r.data : null;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  ctx.drawImage(src, pad, pad, cw, ch);
+  const d = ctx.getImageData(0, 0, W, H);
+  // ZXing.RGBLuminanceSource attend un buffer déjà en niveaux de gris (1 octet/pixel),
+  // pas les octets RGBA bruts du canvas — d'où la conversion manuelle ci-dessous.
+  const gray = new Uint8ClampedArray(W * H);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4){
+    gray[i] = (d.data[j] * 0.299 + d.data[j+1] * 0.587 + d.data[j+2] * 0.114) | 0;
+  }
+  try {
+    const luminance = new ZXing.RGBLuminanceSource(gray, W, H);
+    const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(luminance));
+    return getZxingReader().decode(bitmap).getText();
+  } catch (e){ return null; }   // pas de code détecté sur cette image/frame
 }
+// Un Data Matrix GS1 peut contenir des séparateurs de champ non imprimables (FNC1/GS) :
+// on les neutralise pour l'affichage et pour ne pas casser l'extraction par regex.
+const sanitizeScan = t => t.replace(/[\x00-\x1f\x7f]/g, ' ');
 
 async function startScan(){
   scanMsg('');
@@ -906,11 +934,11 @@ async function startScan(){
   await v.play();
   $('#scanStart').hidden = true; $('#scanStop').hidden = false;
   const det = await nativeDetector();
-  if (!det && !(await ensureJsQR())){
-    scanMsg('Décodeur QR indisponible (hors ligne ?). Utilisez la saisie manuelle.');
+  if (!det && !(await ensureZXing())){
+    scanMsg('Décodeur indisponible (hors ligne ?). Utilisez la saisie manuelle.');
     stopScanCam(); return;
   }
-  scanMsg('<span class="spin"></span> visez le QR code du ticket…');
+  scanMsg('<span class="spin"></span> visez le code du ticket (Data Matrix ou QR)…');
   const tick = async () => {
     if (!scanStream) return;
     let text = null;
@@ -919,7 +947,7 @@ async function startScan(){
         const codes = await det.detect(v);
         if (codes.length) text = codes[0].rawValue;
       } else if (v.videoWidth){
-        text = jsqrDecode(v, v.videoWidth, v.videoHeight);
+        text = zxingDecode(v, v.videoWidth, v.videoHeight);
       }
     } catch (e){ /* frame suivante */ }
     if (text){ stopScanCam(); onScanText(text); return; }
@@ -935,18 +963,20 @@ async function scanPhoto(file){
     let text = null;
     const det = await nativeDetector();
     if (det){ try { const c = await det.detect(bmp); if (c.length) text = c[0].rawValue; } catch (e){} }
-    if (!text && await ensureJsQR()) text = jsqrDecode(bmp, bmp.width, bmp.height);
+    if (!text && await ensureZXing()) text = zxingDecode(bmp, bmp.width, bmp.height);
     if (text) onScanText(text);
-    else scanMsg('Aucun QR code lisible sur cette photo. Réessayez de plus près, bien à plat.');
+    else scanMsg('Aucun code lisible sur cette photo. Réessayez de plus près, bien à plat et bien éclairé.');
   } catch (e){ scanMsg('Impossible de lire cette image.'); }
 }
 
 // Extraction heuristique : jeu, numéros joués, candidats n° de tirage.
-// Le format des QR d'eloterie.ma n'est pas documenté : tout reste modifiable avant vérification.
-function onScanText(text){
+// Le format exact des codes eloterie.ma (Data Matrix ECC200) n'est pas documenté publiquement :
+// tout reste modifiable avant vérification.
+function onScanText(rawText){
+  const text = sanitizeScan(rawText);
   const raw = $('#scanRawBox');
   raw.hidden = false;
-  raw.textContent = 'Contenu du QR : ' + text;
+  raw.textContent = 'Contenu du code : ' + text;
   if (/keno/i.test(text)) $('#scanGame').value = 'keno';
   else if (/quatro/i.test(text)) $('#scanGame').value = 'quatro';
   else if (/lot(t?)o/i.test(text)) $('#scanGame').value = 'loto';
@@ -970,7 +1000,7 @@ function onScanText(text){
   }
   if (nums.length) $('#scanNums').value = nums.join(' ');
   scanIds = text.match(/\b\d{2,7}\b/g) || [];
-  scanMsg('QR décodé ✓ — vérifiez le jeu et les numéros extraits ci-dessous, corrigez si besoin, puis cliquez « Vérifier ».');
+  scanMsg('Code décodé ✓ — vérifiez le jeu et les numéros extraits ci-dessous, corrigez si besoin, puis cliquez « Vérifier ».');
 }
 
 function parsePlayed(game){
