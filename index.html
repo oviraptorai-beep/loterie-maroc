@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04070f">
+<title>Loterie Maroc — Keno · Loto · Quatro</title>
+<style>
+  :root {
+    --bg:#04070f;
+    --card:rgba(10,18,34,.92);
+    --txt:#dff3ff;
+    --muted:#7d97b8;
+  }
+  /* ------- thèmes par jeu ------- */
+  body.theme-keno {
+    --neon:#3ddcff; --neonrgb:61,220,255;
+    --ball1:#14405e; --ball2:#0a2136; --ball3:#050f1c;
+  }
+  body.theme-loto {
+    --neon:#3aff9e; --neonrgb:58,255,158;
+    --ball1:#0e4a30; --ball2:#06281a; --ball3:#03140d;
+  }
+  body.theme-quatro {
+    --neon:#c47dff; --neonrgb:196,125,255;
+    --ball1:#3b2060; --ball2:#1e1038; --ball3:#0d061e;
+  }
+  body.theme-gen {
+    --neon:#ff3d5e; --neonrgb:255,61,94;
+    --ball1:#5e1428; --ball2:#330a16; --ball3:#1a040b;
+  }
+  body.theme-scan {
+    --neon:#ffb84d; --neonrgb:255,184,77;
+    --ball1:#5e4514; --ball2:#33260a; --ball3:#1a1204;
+  }
+  body {
+    --line:rgba(var(--neonrgb),.16);
+    --line-strong:rgba(var(--neonrgb),.45);
+    --glow:0 0 8px rgba(var(--neonrgb),.55), 0 0 22px rgba(var(--neonrgb),.22);
+  }
+
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  body {
+    margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--txt); min-height:100vh;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background:
+      radial-gradient(900px 400px at 50% -80px, rgba(var(--neonrgb),.10), transparent 70%),
+      radial-gradient(700px 500px at 100% 100%, rgba(var(--neonrgb),.05), transparent 70%),
+      var(--bg);
+  }
+  header { padding:26px 16px 4px; text-align:center; }
+  h1 { margin:0; font-size:1.55rem; font-weight:800; letter-spacing:.22em; text-transform:uppercase; }
+  h1 .k { color:var(--neon); text-shadow:var(--glow); }
+  .sub { color:var(--muted); font-size:.76rem; margin-top:6px; letter-spacing:.05em; }
+
+  /* ------- onglets ------- */
+  .tabs { display:flex; justify-content:center; gap:10px; padding:16px 14px 0; flex-wrap:wrap; }
+  .tab {
+    background:rgba(10,20,38,.6); color:var(--muted); border:1px solid rgba(120,160,200,.18);
+    border-radius:12px; padding:9px 22px; font-size:.88rem; font-weight:700;
+    letter-spacing:.12em; text-transform:uppercase; cursor:pointer;
+    transition:color .2s, border-color .2s, box-shadow .2s;
+  }
+  .tab[data-tab="keno"]   { --tc:#3ddcff; --tcr:61,220,255; }
+  .tab[data-tab="loto"]   { --tc:#3aff9e; --tcr:58,255,158; }
+  .tab[data-tab="quatro"] { --tc:#c47dff; --tcr:196,125,255; }
+  .tab[data-tab="gen"]    { --tc:#ff3d5e; --tcr:255,61,94; }
+  .tab[data-tab="scan"]   { --tc:#ffb84d; --tcr:255,184,77; }
+  .tab:hover { color:var(--txt); }
+  .tab.active {
+    color:var(--tc); border-color:var(--tc);
+    box-shadow:0 0 14px rgba(var(--tcr),.35), inset 0 0 10px rgba(var(--tcr),.08);
+    text-shadow:0 0 8px rgba(var(--tcr),.5);
+  }
+  .tab:active { transform:translateY(1px); }
+
+  .bar { display:flex; flex-wrap:wrap; gap:10px; justify-content:center; align-items:center; padding:14px 14px 4px; }
+  select,button {
+    background:rgba(10,20,38,.85); color:var(--txt); border:1px solid var(--line-strong);
+    border-radius:10px; padding:10px 16px; font-size:.92rem; cursor:pointer;
+    transition:box-shadow .2s, border-color .2s;
+  }
+  select:focus,button:hover { outline:none; box-shadow:var(--glow); }
+  button.primary {
+    background:linear-gradient(180deg, rgba(var(--neonrgb),.22), rgba(var(--neonrgb),.08));
+    color:var(--txt); border:1px solid var(--neon); font-weight:700; letter-spacing:.04em;
+    box-shadow:0 0 10px rgba(var(--neonrgb),.25);
+  }
+  button.primary:hover { box-shadow:var(--glow); }
+  button:active { transform:translateY(1px); }
+  label { color:var(--muted); font-size:.88rem; }
+  input[type=checkbox] { accent-color:var(--neon); }
+  .autorow { text-align:center; padding:2px 0 0; }
+  .status { text-align:center; color:var(--muted); font-size:.78rem; min-height:18px; padding:4px 12px 0; }
+
+  .wrap { max-width:760px; margin:0 auto; padding:6px 14px 60px; }
+
+  .panel {
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:14px 16px; margin:14px 0;
+    box-shadow:0 8px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(var(--neonrgb),.06);
+  }
+  .panel h2 {
+    margin:0; font-size:.92rem; font-weight:700; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--neon); text-shadow:0 0 10px rgba(var(--neonrgb),.35);
+  }
+  .fsub { color:var(--muted); font-size:.74rem; margin-top:3px; }
+  .phead { display:flex; justify-content:space-between; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+
+  /* ------- boules ------- */
+  .ball {
+    aspect-ratio:1/1; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(.78rem,3.6vw,1.12rem); font-weight:800;
+    font-variant-numeric:tabular-nums;
+    color:#f2fdff; text-shadow:0 0 6px rgba(var(--neonrgb),.9), 0 1px 2px rgba(0,0,0,.8);
+    background:radial-gradient(circle at 32% 28%, var(--ball1) 0%, var(--ball2) 55%, var(--ball3) 100%);
+    border:1px solid rgba(var(--neonrgb),.55);
+    box-shadow:0 0 8px rgba(var(--neonrgb),.28), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(var(--neonrgb),.18);
+  }
+  .ball.hot {
+    border-color:var(--neon);
+    box-shadow:0 0 12px rgba(var(--neonrgb),.65), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(var(--neonrgb),.28);
+  }
+  .balls { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+
+  /* boule complémentaire du Loto (dorée) */
+  .ball.comp {
+    border-color:#ffd166; color:#fff3cf;
+    text-shadow:0 0 6px rgba(255,209,102,.9), 0 1px 2px rgba(0,0,0,.8);
+    background:radial-gradient(circle at 32% 28%, #5e4514 0%, #36260a 55%, #1c1305 100%);
+    box-shadow:0 0 10px rgba(255,209,102,.35), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(255,209,102,.2);
+  }
+
+  /* rangée Loto : 6 numéros + complémentaire */
+  .lrow { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .lrow .ball { width:44px; flex:0 0 auto; font-size:1.02rem; }
+  .plus { color:var(--muted); font-size:1.15rem; font-weight:700; margin:0 3px; }
+  .joker { display:flex; align-items:center; gap:6px; margin-top:12px; color:var(--muted); font-size:.76rem; flex-wrap:wrap; }
+  .joker .jlab { letter-spacing:.1em; text-transform:uppercase; margin-right:4px; }
+  .joker .jd {
+    width:26px; height:32px; display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--line-strong); border-radius:6px; font-weight:800; color:var(--txt);
+    font-family:ui-monospace,Consolas,monospace; font-size:.92rem;
+    background:rgba(var(--neonrgb),.06); box-shadow:inset 0 0 8px rgba(var(--neonrgb),.08);
+  }
+
+  /* rangée Quatro : 4 chiffres, gros, dans l'ordre du tirage */
+  .qballs { display:flex; gap:14px; justify-content:center; padding:4px 0 2px; }
+  .qballs .ball { width:58px; font-size:1.5rem; }
+
+  /* ------- tirages ------- */
+  /* les cartes hors écran ne sont pas peintes => scroll fluide sur mobile */
+  .draw { content-visibility:auto; contain-intrinsic-size:auto 210px; }
+  .draw.newest { border-color:var(--neon); box-shadow:0 0 0 1px rgba(var(--neonrgb),.5), 0 0 28px rgba(var(--neonrgb),.14), 0 8px 30px rgba(0,0,0,.45); }
+  .dhead { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:8px; flex-wrap:wrap; }
+  .did { font-weight:800; font-size:1rem; }
+  .did .num { color:var(--neon); text-shadow:0 0 8px rgba(var(--neonrgb),.4); }
+  .badge {
+    color:var(--neon); border:1px solid var(--line-strong); background:rgba(var(--neonrgb),.08);
+    font-size:.62rem; letter-spacing:.08em; text-transform:uppercase;
+    padding:2px 9px; border-radius:20px; margin-left:8px; vertical-align:middle;
+    box-shadow:0 0 8px rgba(var(--neonrgb),.2);
+  }
+  .dtime { color:var(--muted); font-size:.9rem; font-weight:600; }
+  .dtime b { color:var(--txt); font-weight:700; }
+
+  .empty,.err { text-align:center; color:var(--muted); padding:40px 12px; line-height:1.5; }
+  .err { color:#ff8a9d; }
+  footer { text-align:center; color:var(--muted); font-size:.68rem; padding:10px 16px 26px; line-height:1.5; }
+
+  .spin { display:inline-block; width:13px; height:13px; border:2px solid rgba(var(--neonrgb),.25);
+          border-top-color:var(--neon); border-radius:50%; animation:r .7s linear infinite; vertical-align:-2px; }
+  @keyframes r { to { transform:rotate(360deg); } }
+
+  /* ------- fréquences (compact) ------- */
+  .fgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
+  .fcell { text-align:center; }
+  .fcell .ball { width:38px; max-width:100%; margin:0 auto; font-size:.82rem; }
+  .fcell .fmeter { height:3px; border-radius:2px; background:rgba(var(--neonrgb),.1); margin:6px 3px 3px; overflow:hidden; }
+  .fcell .fmeter i { display:block; height:100%; background:linear-gradient(90deg, rgba(var(--neonrgb),.5), var(--neon)); box-shadow:0 0 6px rgba(var(--neonrgb),.8); }
+  .fcell .fcnt { font-size:.64rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+
+  /* ------- générateur aléatoire ------- */
+  .genrow { display:grid; grid-template-columns:repeat(10,1fr); gap:6px; }
+  #genList .ball { animation:pop .35s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes pop { from { transform:scale(.3); opacity:0; } to { transform:scale(1); opacity:1; } }
+  /* boutons de génération, chacun aux couleurs de son jeu */
+  .gbtn {
+    font-weight:700; letter-spacing:.03em;
+    color:var(--gc); border:1px solid var(--gc); background:rgba(var(--gcr),.08);
+    box-shadow:0 0 10px rgba(var(--gcr),.2);
+  }
+  .gbtn:hover { box-shadow:0 0 16px rgba(var(--gcr),.55); }
+  .g-keno   { --gc:#3ddcff; --gcr:61,220,255; }
+  .g-loto   { --gc:#3aff9e; --gcr:58,255,158; }
+  .g-quatro { --gc:#c47dff; --gcr:196,125,255; }
+  /* grilles générées : boules aux couleurs du jeu choisi */
+  .gset-keno {
+    --neon:#3ddcff; --neonrgb:61,220,255; --ball1:#14405e; --ball2:#0a2136; --ball3:#050f1c;
+    --line:rgba(61,220,255,.16); --line-strong:rgba(61,220,255,.45);
+  }
+  .gset-loto {
+    --neon:#3aff9e; --neonrgb:58,255,158; --ball1:#0e4a30; --ball2:#06281a; --ball3:#03140d;
+    --line:rgba(58,255,158,.16); --line-strong:rgba(58,255,158,.45);
+  }
+  .gset-quatro {
+    --neon:#c47dff; --neonrgb:196,125,255; --ball1:#3b2060; --ball2:#1e1038; --ball3:#0d061e;
+    --line:rgba(196,125,255,.16); --line-strong:rgba(196,125,255,.45);
+  }
+
+  /* ------- scanner de ticket ------- */
+  #scanVideo { width:100%; border-radius:12px; border:1px solid var(--line-strong);
+               box-shadow:0 0 14px rgba(var(--neonrgb),.25); margin-bottom:12px; }
+  .scanbtns { display:flex; gap:10px; flex-wrap:wrap; }
+  .filebtn {
+    display:inline-block; background:rgba(10,20,38,.85); color:var(--txt);
+    border:1px solid var(--line-strong); border-radius:10px; padding:10px 16px;
+    font-size:.92rem; cursor:pointer; transition:box-shadow .2s;
+  }
+  .filebtn:hover { box-shadow:var(--glow); }
+  .scanmsg { color:var(--muted); font-size:.78rem; margin-top:10px; min-height:16px; }
+  .scanform { display:grid; gap:10px; }
+  .scanform label { display:flex; flex-direction:column; gap:6px; font-size:.78rem; letter-spacing:.06em; text-transform:uppercase; }
+  .scanform input[type=text] {
+    background:rgba(10,20,38,.85); color:var(--txt); border:1px solid var(--line-strong);
+    border-radius:10px; padding:10px 14px; font-size:1rem; letter-spacing:.06em;
+  }
+  .scanform input[type=text]:focus { outline:none; box-shadow:var(--glow); }
+  .rawbox { margin-top:12px; padding:10px 12px; border:1px dashed var(--line-strong); border-radius:10px;
+            color:var(--muted); font-size:.7rem; word-break:break-all;
+            font-family:ui-monospace,Consolas,monospace; }
+  .verdict { font-size:1.2rem; font-weight:800; text-align:center; margin:16px 0 4px; letter-spacing:.04em; }
+  .verdict.win  { color:#3aff9e; text-shadow:0 0 14px rgba(58,255,158,.6); }
+  .verdict.lose { color:#ff5d7a; text-shadow:0 0 14px rgba(255,61,94,.45); }
+  .verdict.info { color:var(--neon); text-shadow:0 0 12px rgba(var(--neonrgb),.5); }
+
+  /* ------- prédiction (Keno) ------- */
+  .pgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
+  .pcell { text-align:center; }
+  .pcell .ball { width:38px; max-width:100%; margin:0 auto; font-size:.82rem; }
+  .pcell .plab { font-size:.62rem; color:var(--muted); margin-top:4px; font-variant-numeric:tabular-nums; }
+  .warn { color:#8aa5c5; font-size:.68rem; margin-top:12px; line-height:1.45; border-top:1px solid var(--line); padding-top:10px; }
+
+  @media (max-width:430px){
+    .wrap { padding:6px 10px 60px; }
+    .panel { padding:12px 10px; }
+    .tab { padding:8px 14px; font-size:.8rem; }
+    .genrow { gap:4px; }
+    /* statistiques : les 10 boules restent sur UNE seule ligne */
+    .fgrid,.pgrid { gap:4px; }
+    .fcell .ball,.pcell .ball { width:100%; font-size:.66rem; }
+    .fcell .fcnt { font-size:.56rem; }
+    .pcell .plab { font-size:.54rem; }
+    .balls { gap:4px; }
+    .qballs { gap:10px; }
+    .qballs .ball { width:50px; font-size:1.3rem; }
+    /* loto : 6 numéros + complémentaire sur UNE seule ligne */
+    .lrow { gap:4px; flex-wrap:nowrap; }
+    .lrow .ball { width:34px; font-size:.8rem; }
+    .plus { margin:0 1px; font-size:.95rem; }
+    .joker .jd { width:22px; height:27px; font-size:.78rem; }
+  }
+</style>
+</head>
+<body class="theme-keno">
+  <header>
+    <h1><span class="k" id="gameName">KENO</span> <span id="gameTail">MAROC</span></h1>
+    <div class="sub" id="gameSub">Source : eloterie.ma · heure du Maroc · un tirage toutes les ~5 min</div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="keno">Keno</button>
+    <button class="tab" data-tab="loto">Loto</button>
+    <button class="tab" data-tab="quatro">Quatro</button>
+    <button class="tab" data-tab="gen">Random</button>
+    <button class="tab" data-tab="scan">Scan</button>
+  </nav>
+
+  <!-- barre de contrôle commune aux trois jeux -->
+  <div class="bar" id="bar-draws">
+    <label>Afficher :
+      <select id="count">
+        <option value="10" selected>10 derniers tirages</option>
+        <option value="20">20 derniers tirages</option>
+        <option value="30">30 derniers tirages</option>
+      </select>
+    </label>
+    <button class="primary refresh">Actualiser</button>
+  </div>
+  <!-- barre du générateur -->
+  <div class="bar" id="bar-gen" hidden>
+    <label>Numéros Keno :
+      <select id="genCount">
+        <option value="1">1</option><option value="2">2</option>
+        <option value="3">3</option><option value="4">4</option>
+        <option value="5">5</option><option value="6">6</option>
+        <option value="7">7</option><option value="8">8</option>
+        <option value="9">9</option><option value="10" selected>10</option>
+      </select>
+    </label>
+    <button class="gbtn g-keno" id="genKeno">🎲 Générer grilles Keno</button>
+    <button class="gbtn g-loto" id="genLoto">🎲 Générer grilles Loto</button>
+    <button class="gbtn g-quatro" id="genQuatro">🎲 Générer grilles Quatro</button>
+  </div>
+
+  <div class="autorow"><label>actualisation automatique chaque minute</label></div>
+  <div class="status" id="status"></div>
+
+  <div class="wrap">
+    <section id="tab-keno">
+      <div id="predWrap"></div>
+      <div id="freqWrap"></div>
+      <div id="list"><div class="empty">Chargement…</div></div>
+    </section>
+    <section id="tab-loto" hidden>
+      <div id="lfreqWrap"></div>
+      <div id="llist"><div class="empty">Chargement…</div></div>
+    </section>
+    <section id="tab-quatro" hidden>
+      <div id="qfreqWrap"></div>
+      <div id="qlist"><div class="empty">Chargement…</div></div>
+    </section>
+    <section id="tab-gen" hidden>
+      <div id="genList"></div>
+    </section>
+    <section id="tab-scan" hidden>
+      <div class="panel">
+        <div class="phead"><h2>📷 Lecture du ticket</h2>
+          <span class="fsub">scannez le QR code imprimé sur le reçu, ou photographiez-le</span></div>
+        <video id="scanVideo" playsinline muted hidden></video>
+        <div class="scanbtns">
+          <button class="primary" id="scanStart">📷 Scanner (caméra)</button>
+          <label class="filebtn">🖼️ Photo du ticket
+            <input type="file" id="scanFile" accept="image/*" capture="environment" hidden></label>
+          <button id="scanStop" hidden>✕ Arrêter</button>
+        </div>
+        <div class="scanmsg" id="scanMsg"></div>
+        <div id="scanRawBox" class="rawbox" hidden></div>
+      </div>
+      <div class="panel">
+        <div class="phead"><h2>🎫 Vérification</h2>
+          <span class="fsub">corrigez si besoin, puis vérifiez</span></div>
+        <div class="scanform">
+          <label>Jeu
+            <select id="scanGame">
+              <option value="keno">Keno</option>
+              <option value="loto">Loto</option>
+              <option value="quatro">Quatro</option>
+            </select>
+          </label>
+          <label>Numéros joués
+            <input id="scanNums" type="text" inputmode="numeric" autocomplete="off"
+                   placeholder="ex : 5 12 33 47 60 (Quatro : 4 chiffres)">
+          </label>
+          <label>Tirage à comparer
+            <select id="scanDraw"><option value="">dernier tirage (auto)</option></select>
+          </label>
+          <button class="primary" id="scanVerify">Vérifier le ticket</button>
+        </div>
+        <div id="scanResult"></div>
+      </div>
+    </section>
+  </div>
+  <footer>Données non officielles, récupérées directement depuis eloterie.ma depuis votre navigateur.
+    Peuvent changer ou être indisponibles sans préavis.</footer>
+
+<script>
+/* ====================== DATA_START (logique pure, testable sous Node) ====================== */
+const API  = 'https://www.eloterie.ma/keno-info-web/keno/draw/draw-history';
+const QAPI = 'https://www.eloterie.ma/quatro-info-web/v2/quatro/draw/draw-history';
+const LAPI = 'https://www.eloterie.ma/loto-info-web/loto/draw/draw-history';
+
+// Composantes date/heure à l'heure légale du Maroc, quel que soit le fuseau de l'appareil.
+function marocPartsOf(date){
+  const fmt = new Intl.DateTimeFormat('en-GB',{ timeZone:'Africa/Casablanca',
+    year:'numeric', month:'numeric', day:'numeric',
+    hour:'numeric', minute:'numeric', second:'numeric', hour12:false });
+  const p = {};
+  for (const x of fmt.formatToParts(date)) p[x.type] = x.value;
+  let H = +p.hour; if (H === 24) H = 0;
+  return { Y:+p.year, M:+p.month, D:+p.day, H, Min:+p.minute, S:+p.second };
+}
+// Instant fictif (en UTC) à partir de composantes "heure Maroc" — sert uniquement aux comparaisons/écarts.
+const pseudo = (Y,M,D,H,Min) => Date.UTC(Y, M-1, D, H, Min);
+
+async function fetchJson(url){
+  const r = await fetch(url, { cache:'no-store' });   // GET simple => pas de préflight CORS
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const fetchHour      = (Y,M,D,H) => fetchJson(`${API}/${Y}/${M}/${D}/${H}?showOpenDraws=false`);
+const fetchQuatroDay = (Y,M,D)   => fetchJson(`${QAPI}/${Y}/${M}/${D}?showOpenDraws=false`);
+const fetchLotoMonth = (Y,M)     => fetchJson(`${LAPI}/${Y}/${M}?showOpenDraws=false`);
+
+// "2026-07-02 23:00:00.0" -> { dp, time:"23:00", date:"02/07", dow:0..6 } (ou null)
+function parseDrawDate(dr){
+  const raw = (dr['draw-date-time'] || '').split('.')[0];
+  const m = raw.match(/(\d+)-(\d+)-(\d+)\s+(\d+):(\d+):(\d+)/);
+  if (!m) return null;
+  const dp = pseudo(+m[1], +m[2], +m[3], +m[4], +m[5]);
+  return { dp,
+    time: m[4].padStart(2,'0') + ':' + m[5].padStart(2,'0'),
+    date: m[3].padStart(2,'0') + '/' + m[2].padStart(2,'0'),
+    dow: new Date(dp).getUTCDay() };
+}
+
+// results.winning-numbers.series.extractions[].numbers — à plat, trié (Keno).
+function extractNumbers(d){
+  return extractOrdered(d).slice().sort((a,b) => a - b);
+}
+// Idem mais dans l'ordre du tirage (Quatro : l'ordre des chiffres compte).
+function extractOrdered(d){
+  const wn = (d.results || {})['winning-numbers'] || {};
+  const series = wn.series;
+  const list = Array.isArray(series) ? series : (series ? [series] : []);
+  const nums = [];
+  for (const s of list)
+    for (const ex of ((s || {}).extractions || []))
+      for (const n of (ex.numbers || [])) nums.push(+n);
+  return nums;
+}
+// Loto : sépare numéros ordinaires (triés), complémentaire et code Joker (ordre conservé).
+function parseLoto(dr){
+  const wn = (dr.results || {})['winning-numbers'] || {};
+  const series = wn.series;
+  const list = Array.isArray(series) ? series : (series ? [series] : []);
+  let main = [], comp = null, joker = [];
+  for (const s of list)
+    for (const ex of ((s || {}).extractions || [])){
+      const nums = (ex.numbers || []).map(Number);
+      if (ex.name === 'ordinary' || ex.id === '1') main = nums.slice().sort((a,b) => a - b);
+      else if (ex.name === 'complementary' || ex.id === '2') comp = nums[0];
+      else if (ex.name === 'joker' || ex.id === '3') joker = nums;
+    }
+  return { main, comp, joker };
+}
+
+// KENO — les `count` tirages les plus récents (~5 min/tirage, API par heure).
+async function collectLatest(count){
+  const nowInstant = new Date();
+  const now = marocPartsOf(nowInstant);
+  const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
+  const hoursNeeded = Math.ceil(count * 5 / 60) + 2;   // ~5 min/tirage, + marge
+  const seen = {};
+  let errors = 0;
+  for (let i = 0; i <= hoursNeeded; i++){
+    const p = marocPartsOf(new Date(nowInstant.getTime() - i * 3600 * 1000));
+    try {
+      const arr = await fetchHour(p.Y, p.M, p.D, p.H);
+      for (const dr of arr){
+        const id = (dr['draw-id'] || {}).number;
+        const t = parseDrawDate(dr);
+        if (!id || !t) continue;
+        const numbers = extractNumbers(dr);
+        if (!numbers.length) continue;
+        seen[id] = { draw:id, dp:t.dp, time:t.time, numbers };
+      }
+    } catch (e) { errors++; }
+  }
+  const draws = Object.values(seen).filter(x => x.dp <= nowP)
+    .sort((a,b) => b.dp - a.dp).slice(0, count);
+  return { draws, errors, nowP };
+}
+
+// QUATRO — les `count` derniers tirages (API par jour, ~16 tirages/jour).
+async function collectQuatro(count){
+  const nowInstant = new Date();
+  const now = marocPartsOf(nowInstant);
+  const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
+  const daysNeeded = Math.ceil(count / 16) + 1;
+  const seen = {};
+  let ok = 0, errors = 0;
+  for (let i = 0; i <= daysNeeded; i++){
+    const p = marocPartsOf(new Date(nowInstant.getTime() - i * 86400 * 1000));
+    try {
+      const arr = await fetchQuatroDay(p.Y, p.M, p.D);
+      ok++;
+      for (const dr of arr){
+        const id = (dr['draw-id'] || {}).number;
+        const yr = (dr['draw-id'] || {}).year || '';
+        const t = parseDrawDate(dr);
+        if (!id || !t) continue;
+        const digits = extractOrdered(dr);          // ordre du tirage conservé
+        if (digits.length !== 4) continue;
+        seen[yr + '/' + id] = { draw:id, dp:t.dp, time:t.time, date:t.date, digits };
+      }
+    } catch (e) { errors++; }
+  }
+  const draws = Object.values(seen).filter(x => x.dp <= nowP)
+    .sort((a,b) => b.dp - a.dp).slice(0, count);
+  return { draws, ok, errors, nowP, today: now.D + '/' + now.M };
+}
+
+// LOTO — les `count` derniers tirages (API par mois ; on remonte les mois jusqu'à en avoir assez).
+async function collectLoto(count){
+  const nowInstant = new Date();
+  const now = marocPartsOf(nowInstant);
+  const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
+  let y = now.Y, m = now.M;
+  const seen = {};
+  let months = 0, errors = 0;
+  while (months < 8 && Object.keys(seen).length < count + 2){
+    try {
+      const arr = await fetchLotoMonth(y, m);
+      for (const dr of arr){
+        const id = (dr['draw-id'] || {}).number;
+        const yr = (dr['draw-id'] || {}).year || '';
+        const t = parseDrawDate(dr);
+        if (!id || !t) continue;
+        const p = parseLoto(dr);
+        if (!p.main.length) continue;
+        seen[yr + '/' + id] = { draw:id, dp:t.dp, time:t.time, date:t.date, dow:t.dow,
+          main:p.main, comp:p.comp, joker:p.joker };
+      }
+    } catch (e) { errors++; }
+    m--; if (m === 0){ m = 12; y--; }
+    months++;
+  }
+  const draws = Object.values(seen).filter(x => x.dp <= nowP).sort((a,b) => b.dp - a.dp).slice(0, count);
+  return { draws, errors, nowP };
+}
+/* ====================== DATA_END ====================== */
+
+/* ---------- UI ---------- */
+const $ = s => document.querySelector(s);
+const DOW = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+let timer = null;
+let currentTab = 'keno';
+const loadedOnce = { keno:false, loto:false, quatro:false, gen:false };
+let hotSet = new Set(), lHotSet = new Set(), qHotSet = new Set();
+
+const TABS = {
+  keno:   { name:'KENO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage toutes les ~5 min' },
+  loto:   { name:'LOTO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · lundi, mercredi et samedi à 21h' },
+  quatro: { name:'QUATRO', tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage par heure (09h → minuit)' },
+  gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
+  scan:   { name:'SCAN',   tail:'TICKET', sub:'lisez le QR code de votre reçu et comparez-le au tirage officiel' },
+};
+
+function ball(n, hot, cls){
+  const d = document.createElement('div');
+  d.className = 'ball' + (hot ? ' hot' : '') + (cls ? ' ' + cls : '');
+  d.textContent = n;
+  return d;
+}
+
+function agoLabel(dp, nowP){
+  const min = Math.max(0, Math.round((nowP - dp) / 60000));
+  if (min < 1) return "à l'instant";
+  if (min < 60) return 'il y a ' + min + ' min';
+  if (min < 1440) return 'il y a ' + Math.floor(min / 60) + ' h ' + String(min % 60).padStart(2,'0');
+  const j = Math.floor(min / 1440);
+  return 'il y a ' + j + ' j';
+}
+
+function freqPanel(title, subtitle, items, max){
+  let cells = '';
+  for (const it of items){
+    const pct = Math.round(it.c / max * 100);
+    cells += '<div class="fcell"><div class="ball hot">' + it.n + '</div>'
+           + '<div class="fmeter"><i style="width:' + pct + '%"></i></div>'
+           + '<div class="fcnt">' + it.c + '×</div></div>';
+  }
+  return '<div class="panel"><div class="phead"><h2>' + title + '</h2>'
+    + '<span class="fsub">' + subtitle + '</span></div>'
+    + '<div class="fgrid">' + cells + '</div></div>';
+}
+
+/* ---------- KENO ---------- */
+function renderFreq(draws){
+  const box = $('#freqWrap');
+  hotSet = new Set();
+  if (draws.length < 2){ box.innerHTML = ''; return; }
+  const counts = {};
+  for (const d of draws) for (const n of d.numbers) counts[n] = (counts[n] || 0) + 1;
+  const top = Object.entries(counts)
+    .map(([n,c]) => ({ n:+n, c }))
+    .sort((a,b) => b.c - a.c || a.n - b.n)
+    .slice(0, 10);
+  hotSet = new Set(top.map(t => t.n));
+  box.innerHTML = freqPanel('Numéros chauds',
+    'top 10 sur les ' + draws.length + ' tirages affichés', top, top[0].c);
+}
+
+// "10 plus probables" — heuristique pondérée par récence sur les tirages affichés
+// (réutilise les données déjà chargées : aucune requête supplémentaire).
+// NB : le Keno est aléatoire ; ceci est une tendance statistique, pas une vraie prédiction.
+function renderPredict(recent){
+  const box = $('#predWrap');
+  const n = recent.length;
+  if (n < 3){ box.innerHTML = ''; return; }
+  const score = {}, freq = {};
+  recent.forEach((d, i) => {               // i=0 => tirage le plus récent => poids le plus fort
+    const w = n - i;
+    for (const x of d.numbers){ score[x] = (score[x] || 0) + w; freq[x] = (freq[x] || 0) + 1; }
+  });
+  const top = Object.keys(score)
+    .map(k => ({ n:+k, s:score[k], f:freq[k] }))
+    .sort((a, b) => b.s - a.s || b.f - a.f || a.n - b.n)
+    .slice(0, 10);                         // ordre = du plus "probable" au moins
+  let cells = '';
+  for (const it of top)
+    cells += '<div class="pcell"><div class="ball">' + it.n + '</div>'
+           + '<div class="plab">' + it.f + '/' + n + '</div></div>';
+  box.innerHTML = '<div class="panel"><div class="phead"><h2>🎯 Les 10 plus probables</h2>'
+    + '<span class="fsub">tendance pondérée sur les ' + n + ' derniers tirages · apparitions sous chaque boule</span></div>'
+    + '<div class="pgrid">' + cells + '</div>'
+    + '<div class="warn">⚠️ Le Keno est un tirage aléatoire et indépendant : ceci n\'est pas une prédiction fiable, '
+    + 'seulement une tendance statistique. Aucune méthode ne garantit le prochain tirage. Jouez avec modération.</div></div>';
+}
+
+function renderKeno(res){
+  const list = $('#list');
+  if (!res.draws.length){
+    list.innerHTML = '<div class="empty">Aucun tirage trouvé.' +
+      (res.errors ? '<br>Connexion difficile au service eloterie.ma.' : '') + '</div>';
+    return;
+  }
+  list.innerHTML = '';
+  res.draws.forEach((d,i) => {
+    const card = document.createElement('div');
+    card.className = 'panel draw' + (i === 0 ? ' newest' : '');
+    const head = document.createElement('div'); head.className = 'dhead';
+    const left = document.createElement('div'); left.className = 'did';
+    left.innerHTML = 'Tirage <span class="num">#' + d.draw + '</span>' + (i === 0 ? '<span class="badge">dernier</span>' : '');
+    const right = document.createElement('div'); right.className = 'dtime';
+    right.innerHTML = '<b>' + d.time + '</b> · ' + agoLabel(d.dp, res.nowP);
+    head.appendChild(left); head.appendChild(right);
+    const balls = document.createElement('div'); balls.className = 'balls';
+    d.numbers.forEach(n => balls.appendChild(ball(n, hotSet.has(n))));
+    card.appendChild(head); card.appendChild(balls);
+    list.appendChild(card);
+  });
+}
+
+async function loadKeno(){
+  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  try {
+    const res = await collectLatest(getCount());
+    renderFreq(res.draws);   // d'abord, pour connaître les numéros "chauds" à surligner
+    renderKeno(res);
+    renderPredict(res.draws);
+    loadedOnce.keno = true;
+    const t = new Date().toLocaleTimeString('fr-FR');
+    $('#status').textContent = res.draws.length + ' dernier(s) tirage(s) · maj ' + t;
+  } catch (e){
+    $('#list').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
+    $('#status').textContent = '';
+  }
+}
+
+/* ---------- LOTO ---------- */
+function renderLotoFreq(draws){
+  const box = $('#lfreqWrap');
+  lHotSet = new Set();
+  if (draws.length < 2){ box.innerHTML = ''; return; }
+  const counts = {};
+  for (const d of draws){
+    for (const n of d.main) counts[n] = (counts[n] || 0) + 1;
+    if (d.comp != null) counts[d.comp] = (counts[d.comp] || 0) + 1;
+  }
+  const top = Object.entries(counts)
+    .map(([n,c]) => ({ n:+n, c }))
+    .sort((a,b) => b.c - a.c || a.n - b.n)
+    .slice(0, 10);
+  lHotSet = new Set(top.map(t => t.n));
+  box.innerHTML = freqPanel('Numéros chauds',
+    'top 10 sur les ' + draws.length + ' derniers tirages (complémentaire inclus)', top, top[0].c);
+}
+
+function renderLoto(res){
+  const list = $('#llist');
+  if (!res.draws.length){
+    list.innerHTML = '<div class="empty">Aucun tirage trouvé.' +
+      (res.errors ? '<br>Connexion difficile au service eloterie.ma.' : '') + '</div>';
+    return;
+  }
+  list.innerHTML = '';
+  res.draws.forEach((d,i) => {
+    const card = document.createElement('div');
+    card.className = 'panel draw' + (i === 0 ? ' newest' : '');
+    const head = document.createElement('div'); head.className = 'dhead';
+    const left = document.createElement('div'); left.className = 'did';
+    left.innerHTML = 'Tirage <span class="num">#' + d.draw + '</span>' + (i === 0 ? '<span class="badge">dernier</span>' : '');
+    const right = document.createElement('div'); right.className = 'dtime';
+    right.innerHTML = '<b>' + DOW[d.dow] + ' ' + d.date + '</b> · ' + d.time + ' · ' + agoLabel(d.dp, res.nowP);
+    head.appendChild(left); head.appendChild(right);
+    const row = document.createElement('div'); row.className = 'lrow';
+    d.main.forEach(n => row.appendChild(ball(n, lHotSet.has(n))));
+    if (d.comp != null){
+      const plus = document.createElement('span'); plus.className = 'plus'; plus.textContent = '+';
+      row.appendChild(plus);
+      row.appendChild(ball(d.comp, false, 'comp'));
+    }
+    card.appendChild(head); card.appendChild(row);
+    if (d.joker && d.joker.length){
+      const jk = document.createElement('div'); jk.className = 'joker';
+      jk.innerHTML = '<span class="jlab">Joker</span>' + d.joker.map(x => '<span class="jd">' + x + '</span>').join('');
+      card.appendChild(jk);
+    }
+    list.appendChild(card);
+  });
+}
+
+async function loadLoto(){
+  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  try {
+    const res = await collectLoto(getCount());
+    renderLotoFreq(res.draws);
+    renderLoto(res);
+    loadedOnce.loto = true;
+    const t = new Date().toLocaleTimeString('fr-FR');
+    $('#status').textContent = res.draws.length + ' tirage(s) · maj ' + t;
+  } catch (e){
+    $('#llist').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
+    $('#status').textContent = '';
+  }
+}
+
+/* ---------- QUATRO ---------- */
+function renderQuatroFreq(draws){
+  const box = $('#qfreqWrap');
+  qHotSet = new Set();
+  if (draws.length < 3){ box.innerHTML = ''; return; }
+  const counts = {};
+  for (let d = 0; d <= 9; d++) counts[d] = 0;
+  for (const d of draws) for (const x of d.digits) counts[x]++;
+  const items = Object.entries(counts)
+    .map(([n,c]) => ({ n:+n, c }))
+    .sort((a,b) => b.c - a.c || a.n - b.n);
+  qHotSet = new Set(items.slice(0, 3).map(t => t.n));   // top 3 surlignés dans les tirages
+  box.innerHTML = freqPanel('Chiffres chauds',
+    'les 10 chiffres sur les ' + draws.length + ' tirages affichés', items, items[0].c || 1);
+}
+
+function renderQuatro(res){
+  const list = $('#qlist');
+  if (!res.draws.length){
+    list.innerHTML = '<div class="empty">Aucun tirage dans cette période.' +
+      (res.errors && !res.ok ? '<br>Connexion impossible au service eloterie.ma.' : '') + '</div>';
+    return;
+  }
+  list.innerHTML = '';
+  res.draws.forEach((d,i) => {
+    const card = document.createElement('div');
+    card.className = 'panel draw' + (i === 0 ? ' newest' : '');
+    const head = document.createElement('div'); head.className = 'dhead';
+    const left = document.createElement('div'); left.className = 'did';
+    left.innerHTML = 'Tirage <span class="num">#' + d.draw + '</span>' + (i === 0 ? '<span class="badge">dernier</span>' : '');
+    const right = document.createElement('div'); right.className = 'dtime';
+    const dateBit = d.date === res.today.split('/').map(x => x.padStart(2,'0')).join('/') ? '' : d.date + ' · ';
+    right.innerHTML = '<b>' + dateBit + d.time + '</b> · ' + agoLabel(d.dp, res.nowP);
+    head.appendChild(left); head.appendChild(right);
+    const row = document.createElement('div'); row.className = 'qballs';
+    d.digits.forEach(x => row.appendChild(ball(x, qHotSet.has(x))));
+    card.appendChild(head); card.appendChild(row);
+    list.appendChild(card);
+  });
+}
+
+async function loadQuatro(){
+  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  try {
+    const res = await collectQuatro(getCount());
+    renderQuatroFreq(res.draws);
+    renderQuatro(res);
+    loadedOnce.quatro = true;
+    const t = new Date().toLocaleTimeString('fr-FR');
+    $('#status').textContent = res.draws.length + ' tirage(s) · maj ' + t;
+  } catch (e){
+    $('#qlist').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
+    $('#status').textContent = '';
+  }
+}
+
+/* ---------- GÉNÉRATEUR (local, aucune requête réseau) ---------- */
+// `n` numéros uniques tirés dans 1..max, triés — via le générateur cryptographique du navigateur.
+function randomSet(n, max){
+  const pool = Array.from({ length:max }, (_, i) => i + 1);
+  const buf = new Uint32Array(n);
+  crypto.getRandomValues(buf);
+  for (let i = 0; i < n; i++){
+    const j = i + (buf[i] % (max - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, n).sort((a,b) => a - b);
+}
+// `n` chiffres 0..9 indépendants (répétitions possibles, ordre conservé — comme au Quatro).
+function randomDigits(n){
+  const buf = new Uint32Array(n);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, x => x % 10);
+}
+
+const GEN = {
+  keno:   { title:'Keno',   rowClass:'genrow',
+            nums: () => randomSet(parseInt($('#genCount').value, 10), 80),
+            label: n => n.length + ' numéro' + (n.length > 1 ? 's' : '') + ' · 1–80' },
+  loto:   { title:'Loto',   rowClass:'lrow',
+            nums: () => randomSet(6, 49),
+            label: () => '6 numéros · 1–49' },
+  quatro: { title:'Quatro', rowClass:'qballs',
+            nums: () => randomDigits(4),
+            label: () => '4 chiffres · 0–9' },
+};
+
+function renderGen(game){
+  const cfg = GEN[game];
+  const box = $('#genList');
+  box.innerHTML = '';
+  for (let g = 1; g <= 4; g++){
+    const nums = cfg.nums();
+    const card = document.createElement('div');
+    card.className = 'panel draw gset-' + game + (g === 1 ? ' newest' : '');
+    const head = document.createElement('div'); head.className = 'dhead';
+    const left = document.createElement('div'); left.className = 'did';
+    left.innerHTML = cfg.title + ' · Grille <span class="num">' + g + '</span>';
+    const right = document.createElement('div'); right.className = 'dtime';
+    right.textContent = cfg.label(nums);
+    head.appendChild(left); head.appendChild(right);
+    const row = document.createElement('div'); row.className = cfg.rowClass;
+    nums.forEach((x, i) => {
+      const b = ball(x, false);
+      b.style.animationDelay = ((g - 1) * 100 + i * 40) + 'ms';
+      row.appendChild(b);
+    });
+    card.appendChild(head); card.appendChild(row);
+    box.appendChild(card);
+  }
+  loadedOnce.gen = true;
+  $('#status').textContent = '4 grilles ' + cfg.title
+    + ' · générées à ' + new Date().toLocaleTimeString('fr-FR');
+}
+
+/* ---------- SCANNER DE TICKET ---------- */
+let scanStream = null, scanTimer = 0, scanIds = [];
+const scanCanvas = document.createElement('canvas');
+
+const scanMsg = h => { $('#scanMsg').innerHTML = h; };
+
+function stopScanCam(){
+  if (scanTimer){ clearTimeout(scanTimer); scanTimer = 0; }
+  if (scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const v = $('#scanVideo');
+  v.srcObject = null; v.hidden = true;
+  $('#scanStart').hidden = false; $('#scanStop').hidden = true;
+}
+
+// décodeur : BarcodeDetector natif si dispo, sinon jsQR chargé à la demande
+async function ensureJsQR(){
+  if (window.jsQR) return true;
+  try {
+    await new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+      s.onload = res; s.onerror = rej;
+      document.head.appendChild(s);
+    });
+    return !!window.jsQR;
+  } catch (e){ return false; }
+}
+async function nativeDetector(){
+  if (!('BarcodeDetector' in window)) return null;
+  try {
+    const f = await BarcodeDetector.getSupportedFormats();
+    return f.includes('qr_code') ? new BarcodeDetector({ formats:['qr_code'] }) : null;
+  } catch (e){ return null; }
+}
+// décode une source (video ou ImageBitmap) via canvas + jsQR ; réduit les grandes images
+function jsqrDecode(src, w, h){
+  const scale = Math.min(1, 1200 / Math.max(w, h));
+  const cw = Math.round(w * scale), ch = Math.round(h * scale);
+  scanCanvas.width = cw; scanCanvas.height = ch;
+  const ctx = scanCanvas.getContext('2d', { willReadFrequently:true });
+  ctx.drawImage(src, 0, 0, cw, ch);
+  const d = ctx.getImageData(0, 0, cw, ch);
+  const r = jsQR(d.data, cw, ch);
+  return r ? r.data : null;
+}
+
+async function startScan(){
+  scanMsg('');
+  // La caméra live (getUserMedia) exige un contexte sécurisé : HTTPS ou "localhost".
+  // Sur un fichier ouvert en file:// ou une IP locale en http://, Chrome bloque l'accès sans erreur claire.
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    scanMsg('⚠️ La caméra en direct exige une page servie en HTTPS (ou sur localhost) — '
+      + 'ce fichier ouvert directement ne le permet pas sur téléphone. '
+      + 'Utilisez « 🖼️ Photo du ticket » ci-contre (fonctionne toujours), '
+      + 'ou hébergez cette page en HTTPS pour activer le scan en direct.');
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' } });
+  } catch (e){
+    const why = e.name === 'NotAllowedError' ? 'permission caméra refusée — vérifiez les autorisations du site'
+      : e.name === 'NotFoundError' ? 'aucune caméra détectée'
+      : e.name;
+    scanMsg('Caméra indisponible (' + why + '). Utilisez « Photo du ticket » ou saisissez vos numéros à la main.');
+    return;
+  }
+  const v = $('#scanVideo');
+  v.srcObject = scanStream; v.hidden = false;
+  await v.play();
+  $('#scanStart').hidden = true; $('#scanStop').hidden = false;
+  const det = await nativeDetector();
+  if (!det && !(await ensureJsQR())){
+    scanMsg('Décodeur QR indisponible (hors ligne ?). Utilisez la saisie manuelle.');
+    stopScanCam(); return;
+  }
+  scanMsg('<span class="spin"></span> visez le QR code du ticket…');
+  const tick = async () => {
+    if (!scanStream) return;
+    let text = null;
+    try {
+      if (det){
+        const codes = await det.detect(v);
+        if (codes.length) text = codes[0].rawValue;
+      } else if (v.videoWidth){
+        text = jsqrDecode(v, v.videoWidth, v.videoHeight);
+      }
+    } catch (e){ /* frame suivante */ }
+    if (text){ stopScanCam(); onScanText(text); return; }
+    scanTimer = setTimeout(tick, 180);
+  };
+  tick();
+}
+
+async function scanPhoto(file){
+  scanMsg('<span class="spin"></span> analyse de la photo…');
+  try {
+    const bmp = await createImageBitmap(file);
+    let text = null;
+    const det = await nativeDetector();
+    if (det){ try { const c = await det.detect(bmp); if (c.length) text = c[0].rawValue; } catch (e){} }
+    if (!text && await ensureJsQR()) text = jsqrDecode(bmp, bmp.width, bmp.height);
+    if (text) onScanText(text);
+    else scanMsg('Aucun QR code lisible sur cette photo. Réessayez de plus près, bien à plat.');
+  } catch (e){ scanMsg('Impossible de lire cette image.'); }
+}
+
+// Extraction heuristique : jeu, numéros joués, candidats n° de tirage.
+// Le format des QR d'eloterie.ma n'est pas documenté : tout reste modifiable avant vérification.
+function onScanText(text){
+  const raw = $('#scanRawBox');
+  raw.hidden = false;
+  raw.textContent = 'Contenu du QR : ' + text;
+  if (/keno/i.test(text)) $('#scanGame').value = 'keno';
+  else if (/quatro/i.test(text)) $('#scanGame').value = 'quatro';
+  else if (/lot(t?)o/i.test(text)) $('#scanGame').value = 'loto';
+  const game = $('#scanGame').value;
+  // retire dates et heures pour ne pas polluer les numéros (2026-07-04, 04/07/2026, 21:00, 21h00…)
+  const cleaned = text
+    .replace(/\d{4}-\d{1,2}-\d{1,2}/g, ' ')
+    .replace(/\d{1,2}\/\d{1,2}(\/\d{2,4})?/g, ' ')
+    .replace(/\d{1,2}[:hH]\d{2}(:\d{2})?/g, ' ');
+  let nums = [];
+  if (game === 'quatro'){
+    const m = cleaned.match(/\b\d{4}\b/);
+    if (m) nums = m[0].split('').map(Number);
+  } else {
+    const max = game === 'keno' ? 80 : 49, lim = game === 'keno' ? 10 : 6;
+    for (const t of (cleaned.match(/\b\d{1,2}\b/g) || [])){
+      const n = +t;
+      if (n >= 1 && n <= max && !nums.includes(n)) nums.push(n);
+    }
+    nums = nums.slice(0, lim);
+  }
+  if (nums.length) $('#scanNums').value = nums.join(' ');
+  scanIds = text.match(/\b\d{2,7}\b/g) || [];
+  scanMsg('QR décodé ✓ — vérifiez le jeu et les numéros extraits ci-dessous, corrigez si besoin, puis cliquez « Vérifier ».');
+}
+
+function parsePlayed(game){
+  const v = $('#scanNums').value;
+  if (game === 'quatro'){
+    const ds = (v.match(/\d/g) || []).map(Number);
+    return ds.length === 4 ? ds : [];
+  }
+  const max = game === 'keno' ? 80 : 49, lim = game === 'keno' ? 10 : 6;
+  const out = [];
+  for (const t of (v.match(/\d+/g) || [])){
+    const n = +t;
+    if (n >= 1 && n <= max && !out.includes(n)) out.push(n);
+  }
+  return out.slice(0, lim);
+}
+
+function renderTicket(game, played, draw){
+  const when = '#' + draw.draw + (draw.date ? ' · ' + draw.date : '') + ' · ' + draw.time;
+  let inner = '', verdict = '', cls = 'info', detail = '';
+  if (game === 'quatro'){
+    const d = draw.digits;
+    const pos = played.map((x,i) => x === d[i]);
+    const npos = pos.filter(Boolean).length;
+    const perm4 = [...played].sort().join() === [...d].sort().join();
+    const last3 = played.slice(1).join() === d.slice(1).join();
+    const last2 = played.slice(2).join() === d.slice(2).join();
+    const win = npos === 4 || perm4 || last3 || last2;
+    verdict = win ? '🎉 GAGNANT' : '✗ Perdant';
+    cls = win ? 'win' : 'lose';
+    detail = npos === 4 ? 'les 4 chiffres dans l\'ordre !'
+      : perm4 ? 'les 4 chiffres dans le désordre'
+      : last3 ? 'les 3 derniers chiffres dans l\'ordre'
+      : last2 ? 'les 2 derniers chiffres dans l\'ordre'
+      : npos + ' chiffre(s) en bonne position';
+    inner = '<div class="fsub">Vos chiffres</div><div class="qballs">'
+      + played.map((x,i) => '<div class="ball' + (pos[i] ? ' hot' : '') + '">' + x + '</div>').join('') + '</div>'
+      + '<div class="fsub" style="margin-top:12px">Tirage</div><div class="qballs">'
+      + d.map(x => '<div class="ball">' + x + '</div>').join('') + '</div>';
+  } else {
+    const drawn = game === 'keno' ? draw.numbers : draw.main;
+    const set = new Set(drawn);
+    const hits = played.filter(n => set.has(n));
+    if (game === 'loto'){
+      const compHit = draw.comp != null && played.includes(draw.comp);
+      const win = hits.length >= 3;
+      verdict = win ? '🎉 GAGNANT · ' + hits.length + ' numéros' + (compHit ? ' + complémentaire' : '')
+                    : '✗ Perdant · ' + hits.length + ' numéro(s) trouvé(s)';
+      cls = win ? 'win' : 'lose';
+      detail = 'au Loto, un gain démarre à 3 bons numéros';
+    } else {
+      verdict = '🎯 ' + hits.length + ' / ' + played.length + ' numéros trouvés';
+      cls = hits.length ? 'info' : 'lose';
+      detail = 'au Keno, le gain dépend du barème officiel (nombre de numéros joués et trouvés)';
+    }
+    inner = '<div class="fsub">Vos numéros</div><div class="lrow">'
+      + played.map(n => '<div class="ball' + (set.has(n) ? ' hot' : '') + '">' + n + '</div>').join('') + '</div>'
+      + '<div class="fsub" style="margin-top:12px">Numéros du tirage</div>'
+      + (game === 'keno'
+        ? '<div class="balls">' + drawn.map(n => '<div class="ball' + (played.includes(n) ? ' hot' : '') + '">' + n + '</div>').join('') + '</div>'
+        : '<div class="lrow">' + drawn.map(n => '<div class="ball' + (played.includes(n) ? ' hot' : '') + '">' + n + '</div>').join('')
+          + (draw.comp != null ? '<span class="plus">+</span><div class="ball comp">' + draw.comp + '</div>' : '') + '</div>');
+  }
+  return '<div class="panel gset-' + game + '"><div class="phead"><h2>Résultat</h2>'
+    + '<span class="fsub">tirage ' + when + '</span></div>' + inner
+    + '<div class="verdict ' + cls + '">' + verdict + '</div>'
+    + '<div class="warn">' + detail + ' · Vérification indicative : seul le reçu contrôlé en point de vente fait foi.</div></div>';
+}
+
+async function verifyTicket(){
+  const game = $('#scanGame').value;
+  const played = parsePlayed(game);
+  const box = $('#scanResult');
+  const need = game === 'quatro' ? '4 chiffres (0–9)' : game === 'loto' ? '6 numéros entre 1 et 49' : 'de 1 à 10 numéros entre 1 et 80';
+  if (!played.length || (game === 'quatro' && played.length !== 4) || (game === 'loto' && played.length !== 6)){
+    box.innerHTML = '<div class="err">Numéros joués invalides — il faut ' + need + '.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="empty"><span class="spin"></span> récupération des tirages…</div>';
+  let draws = [];
+  try {
+    if (game === 'keno') draws = (await collectLatest(12)).draws;
+    else if (game === 'loto') draws = (await collectLoto(8)).draws;
+    else draws = (await collectQuatro(12)).draws;
+  } catch (e){ box.innerHTML = '<div class="err">Erreur réseau : ' + e.message + '</div>'; return; }
+  if (!draws.length){ box.innerHTML = '<div class="err">Aucun tirage disponible.</div>'; return; }
+  // (re)remplit la liste des tirages en conservant le choix courant
+  const sel = $('#scanDraw');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">dernier tirage (auto)</option>'
+    + draws.map(d => '<option value="' + d.draw + '">#' + d.draw + ' · ' + (d.date ? d.date + ' ' : '') + d.time + '</option>').join('');
+  if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+  let draw = sel.value ? draws.find(d => String(d.draw) === sel.value) : null;
+  if (!draw && scanIds.length) draw = draws.find(d => scanIds.includes(String(d.draw)));   // n° de tirage lu dans le QR
+  if (!draw) draw = draws[0];
+  box.innerHTML = renderTicket(game, played, draw);
+}
+
+/* ---------- onglets & orchestration ---------- */
+const getCount = () => parseInt($('#count').value, 10);
+
+function loadActive(){
+  if (currentTab === 'gen' || currentTab === 'scan') return;   // onglets sans rafraîchissement auto
+  if (currentTab === 'keno') loadKeno();
+  else if (currentTab === 'loto') loadLoto();
+  else loadQuatro();
+}
+
+function switchTab(tab){
+  if (tab === currentTab) return;
+  if (currentTab === 'scan') stopScanCam();   // coupe la caméra en quittant l'onglet
+  currentTab = tab;
+  document.body.className = 'theme-' + tab;
+  $('#gameName').textContent = TABS[tab].name;
+  $('#gameTail').textContent = TABS[tab].tail;
+  $('#gameSub').textContent = TABS[tab].sub;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  for (const t of ['keno','loto','quatro','gen','scan']) $('#tab-' + t).hidden = (t !== tab);
+  $('#bar-draws').hidden = (tab === 'gen' || tab === 'scan');
+  $('#bar-gen').hidden = (tab !== 'gen');
+  $('#status').textContent = '';
+  if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
+  else if (tab !== 'scan' && !loadedOnce[tab]) loadActive();
+}
+
+// Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif,
+// pour ne pas trop solliciter le site.
+function schedule(){
+  if (timer){ clearInterval(timer); timer = null; }
+  timer = setInterval(loadActive, 60000);
+}
+
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+document.querySelectorAll('.refresh').forEach(b => b.onclick = loadActive);
+// Changer le nombre de tirages invalide les données des autres onglets :
+// ils se rechargeront à leur prochaine ouverture.
+$('#count').onchange = () => {
+  loadedOnce.keno = loadedOnce.loto = loadedOnce.quatro = false;
+  loadActive();
+};
+$('#genKeno').onclick = () => renderGen('keno');
+$('#genLoto').onclick = () => renderGen('loto');
+$('#genQuatro').onclick = () => renderGen('quatro');
+$('#genCount').onchange = () => renderGen('keno');
+$('#scanStart').onclick = startScan;
+$('#scanStop').onclick = stopScanCam;
+$('#scanFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) scanPhoto(f); };
+$('#scanVerify').onclick = verifyTicket;
+
+loadKeno(); schedule();
+</script>
+</body>
+</html>
