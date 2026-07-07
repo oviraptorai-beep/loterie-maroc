@@ -217,8 +217,6 @@
   .statcard .sv { font-size:1.02rem; font-weight:800; color:var(--neon); text-shadow:0 0 8px rgba(var(--neonrgb),.4); }
   .statcard .sl { color:var(--muted); font-size:.72rem; margin-top:3px; line-height:1.4; }
   .pcell .why { font-size:.58rem; color:var(--neon); margin-top:2px; }
-  .patnote { color:var(--muted); font-size:.76rem; line-height:1.5; margin-bottom:12px; }
-  .patnote b { color:var(--txt); }
   .patmsg { color:var(--muted); font-size:.78rem; margin-top:10px; min-height:16px; }
 
   /* ------- prédiction (Keno) ------- */
@@ -314,13 +312,6 @@
       <div class="panel">
         <div class="phead"><h2>🔍 Analyse de séquences</h2>
           <span class="fsub">statistiques réelles sur les 100 derniers tirages Keno</span></div>
-        <div class="patnote">
-          Note honnête : l'API d'eloterie.ma livre les numéros <b>déjà triés par ordre croissant</b> —
-          l'ordre de sortie visible pendant l'animation du tirage n'est pas publié. Les régularités du type
-          « le numéro qui suit le 80 » ne sont donc ni vérifiables ni exploitables ici. À la place, cette
-          analyse mesure ce qui est réellement observable <b>entre tirages successifs</b> : répétitions,
-          paires fréquentes, numéros en retard et fréquences — puis en déduit 10 numéros, pour le jeu.
-        </div>
         <button class="primary" id="patAnalyze">🔍 Analyser les 100 derniers tirages</button>
         <div class="patmsg" id="patMsg"></div>
       </div>
@@ -883,6 +874,12 @@ async function analyzePatterns(){
   scored.sort((a, b) => b.score - a.score || a.n - b.n);
   const sug = scored.slice(0, 10).sort((a, b) => a.n - b.n);
 
+  // 10 plus retardataires : les moins sortis sur les N tirages (à égalité, absence la plus longue d'abord)
+  const cold = [];
+  for (let n = 1; n <= 80; n++) cold.push(n);
+  cold.sort((a, b) => freq[a] - freq[b] || retard[b] - retard[a] || a - b);
+  const cold10 = cold.slice(0, 10).sort((a, b) => a - b);
+
   const card = (v, l) => '<div class="statcard"><div class="sv">' + v + '</div><div class="sl">' + l + '</div></div>';
   out.innerHTML =
     '<div class="panel"><div class="phead"><h2>🎱 10 numéros proposés</h2>'
@@ -891,6 +888,10 @@ async function analyzePatterns(){
         '<div class="pcell"><div class="ball hot">' + s.n + '</div><div class="why">' + s.why + '</div></div>').join('') + '</div>'
     + '<div class="warn">⚠️ Expérience ludique : comme le montrent les mesures ci-dessous, le Keno se comporte '
     + 'exactement comme un tirage aléatoire — aucun de ces critères n\'a de pouvoir prédictif. Jouez avec modération.</div></div>'
+    + '<div class="panel"><div class="phead"><h2>⏳ 10 plus retardataires</h2>'
+    + '<span class="fsub">les moins sortis sur les ' + N + ' derniers tirages · sorties sous chaque boule (attendu ≈ ' + expFreq.toFixed(0) + '×)</span></div>'
+    + '<div class="pgrid">' + cold10.map(n =>
+        '<div class="pcell"><div class="ball">' + n + '</div><div class="plab">' + freq[n] + '×</div></div>').join('') + '</div></div>'
     + '<div class="panel"><div class="phead"><h2>📊 Ce que disent vraiment les ' + N + ' tirages</h2></div><div class="statgrid">'
     + card(repMoy.toFixed(2) + ' / 5.00', 'numéros repris d\'un tirage au suivant (observé / attendu au hasard) — conforme au hasard pur')
     + card(moy(a80).toFixed(2) + ' vs ' + moy(s80).toFixed(2),
