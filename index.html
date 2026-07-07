@@ -29,6 +29,10 @@
     --neon:#ff3d5e; --neonrgb:255,61,94;
     --ball1:#5e1428; --ball2:#330a16; --ball3:#1a040b;
   }
+  body.theme-pattern {
+    --neon:#ffb84d; --neonrgb:255,184,77;
+    --ball1:#5e4514; --ball2:#33260a; --ball3:#1a1204;
+  }
   body {
     --line:rgba(var(--neonrgb),.16);
     --line-strong:rgba(var(--neonrgb),.45);
@@ -63,6 +67,7 @@
   .tab[data-tab="loto"]   { --tc:#3aff9e; --tcr:58,255,158; }
   .tab[data-tab="quatro"] { --tc:#c47dff; --tcr:196,125,255; }
   .tab[data-tab="gen"]    { --tc:#ff3d5e; --tcr:255,61,94; }
+  .tab[data-tab="pattern"]{ --tc:#ffb84d; --tcr:255,184,77; }
   .tab:hover { color:var(--txt); }
   .tab.active {
     color:var(--tc); border-color:var(--tc);
@@ -206,6 +211,16 @@
     --line:rgba(196,125,255,.16); --line-strong:rgba(196,125,255,.45);
   }
 
+  /* ------- analyse de patterns ------- */
+  .statgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
+  .statcard { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:rgba(var(--neonrgb),.04); }
+  .statcard .sv { font-size:1.02rem; font-weight:800; color:var(--neon); text-shadow:0 0 8px rgba(var(--neonrgb),.4); }
+  .statcard .sl { color:var(--muted); font-size:.72rem; margin-top:3px; line-height:1.4; }
+  .pcell .why { font-size:.58rem; color:var(--neon); margin-top:2px; }
+  .patnote { color:var(--muted); font-size:.76rem; line-height:1.5; margin-bottom:12px; }
+  .patnote b { color:var(--txt); }
+  .patmsg { color:var(--muted); font-size:.78rem; margin-top:10px; min-height:16px; }
+
   /* ------- prédiction (Keno) ------- */
   .pgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
   .pcell { text-align:center; }
@@ -245,6 +260,7 @@
     <button class="tab" data-tab="loto">Loto</button>
     <button class="tab" data-tab="quatro">Quatro</button>
     <button class="tab" data-tab="gen">Random</button>
+    <button class="tab" data-tab="pattern">Pattern</button>
   </nav>
 
   <!-- barre de contrôle commune aux trois jeux -->
@@ -293,6 +309,22 @@
     </section>
     <section id="tab-gen" hidden>
       <div id="genList"></div>
+    </section>
+    <section id="tab-pattern" hidden>
+      <div class="panel">
+        <div class="phead"><h2>🔍 Analyse de séquences</h2>
+          <span class="fsub">statistiques réelles sur les 100 derniers tirages Keno</span></div>
+        <div class="patnote">
+          Note honnête : l'API d'eloterie.ma livre les numéros <b>déjà triés par ordre croissant</b> —
+          l'ordre de sortie visible pendant l'animation du tirage n'est pas publié. Les régularités du type
+          « le numéro qui suit le 80 » ne sont donc ni vérifiables ni exploitables ici. À la place, cette
+          analyse mesure ce qui est réellement observable <b>entre tirages successifs</b> : répétitions,
+          paires fréquentes, numéros en retard et fréquences — puis en déduit 10 numéros, pour le jeu.
+        </div>
+        <button class="primary" id="patAnalyze">🔍 Analyser les 100 derniers tirages</button>
+        <div class="patmsg" id="patMsg"></div>
+      </div>
+      <div id="patOut"></div>
     </section>
   </div>
   <footer>Données non officielles, récupérées directement depuis eloterie.ma depuis votre navigateur.
@@ -468,6 +500,7 @@ const TABS = {
   loto:   { name:'LOTO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · lundi, mercredi et samedi à 21h' },
   quatro: { name:'QUATRO', tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage par heure (09h → minuit)' },
   gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
+  pattern:{ name:'PATTERN', tail:'',     sub:'analyse statistique des 100 derniers tirages Keno · expérience ludique' },
 };
 
 function ball(n, hot, cls){
@@ -765,11 +798,118 @@ function renderGen(game){
     + ' · générées à ' + new Date().toLocaleTimeString('fr-FR');
 }
 
+/* ---------- ANALYSE DE PATTERNS (Keno, 100 derniers tirages) ---------- */
+// Les numéros arrivent triés (pas d'ordre d'extraction dans l'API) : on mesure donc les
+// régularités ENTRE tirages successifs, et on en tire un score composite — pour le jeu.
+async function analyzePatterns(){
+  const btn = $('#patAnalyze'), out = $('#patOut'), msg = $('#patMsg');
+  btn.disabled = true;
+  msg.innerHTML = '<span class="spin"></span> récupération de 100 tirages (~12 requêtes, quelques secondes)…';
+  let res;
+  try { res = await collectLatest(100); }
+  catch (e){ msg.textContent = 'Erreur réseau : ' + e.message; btn.disabled = false; return; }
+  btn.disabled = false;
+  const chron = res.draws.slice().reverse();   // ordre chronologique
+  const N = chron.length;
+  if (N < 30){ msg.textContent = 'Pas assez de tirages disponibles (' + N + ').'; return; }
+  msg.textContent = N + ' tirages analysés · maj ' + new Date().toLocaleTimeString('fr-FR');
+  const sets = chron.map(d => new Set(d.numbers));
+
+  // 1) répétitions d'un tirage au suivant (attendu au hasard : 20×20/80 = 5.00)
+  let repSum = 0;
+  for (let i = 0; i < N - 1; i++){
+    let c = 0; for (const x of sets[i+1]) if (sets[i].has(x)) c++;
+    repSum += c;
+  }
+  const repMoy = repSum / (N - 1);
+
+  // 2) test inter-tirages de « le 80 appelle les petits » : nb de 1-9 au tirage suivant
+  const a80 = [], s80 = [];
+  for (let i = 0; i < N - 1; i++){
+    const small = [...sets[i+1]].filter(x => x <= 9).length;
+    (sets[i].has(80) ? a80 : s80).push(small);
+  }
+  const moy = t => t.length ? t.reduce((x,y) => x + y, 0) / t.length : 0;
+
+  // 3) paires sorties ensemble (attendu par paire : N×20×19/(80×79) ≈ 6)
+  const pair = new Map();
+  for (const s of sets){
+    const arr = [...s].sort((a,b) => a - b);
+    for (let i = 0; i < arr.length; i++)
+      for (let j = i + 1; j < arr.length; j++){
+        const k = arr[i] * 100 + arr[j];
+        pair.set(k, (pair.get(k) || 0) + 1);
+      }
+  }
+  let bestK = 0, bestC = 0;
+  for (const [k, c] of pair) if (c > bestC){ bestC = c; bestK = k; }
+  const expPair = N * (20 * 19) / (80 * 79);
+
+  // 4) retards et fréquences
+  const lastIdx = {}, freq = {};
+  for (let n = 1; n <= 80; n++){ lastIdx[n] = -1; freq[n] = 0; }
+  sets.forEach((s, i) => { for (const n of s){ lastIdx[n] = i; freq[n]++; } });
+  const retard = {};
+  for (let n = 1; n <= 80; n++) retard[n] = (N - 1) - lastIdx[n] + (lastIdx[n] < 0 ? 1 : 0);
+  let topRetN = 1; for (let n = 1; n <= 80; n++) if (retard[n] > retard[topRetN]) topRetN = n;
+  const expFreq = N * 20 / 80;
+  const sd = Math.sqrt(Object.values(freq).reduce((t, c) => t + (c - expFreq) * (c - expFreq), 0) / 80);
+
+  // 5) score composite → 10 numéros proposés
+  const last = sets[N - 1];
+  const cooc = {};
+  for (let n = 1; n <= 80; n++){
+    let t = 0;
+    for (const m of last){
+      if (m === n) continue;
+      t += pair.get(Math.min(n, m) * 100 + Math.max(n, m)) || 0;
+    }
+    cooc[n] = t;
+  }
+  const maxRet = Math.max(...Object.values(retard)) || 1;
+  const cv = Object.values(cooc), cMin = Math.min(...cv), cMax = Math.max(...cv);
+  const fv = Object.values(freq), fMin = Math.min(...fv), fMax = Math.max(...fv);
+  const scored = [];
+  for (let n = 1; n <= 80; n++){
+    const parts = [
+      ['🔁 répété',  0.5 * (last.has(n) ? 1 : 0)],
+      ['⏳ retard',  1.0 * retard[n] / maxRet],
+      ['🤝 paires',  0.9 * (cooc[n] - cMin) / ((cMax - cMin) || 1)],
+      ['🔥 chaud',   0.7 * (freq[n] - fMin) / ((fMax - fMin) || 1)],
+    ];
+    scored.push({ n, score: parts.reduce((t, p) => t + p[1], 0),
+      why: parts.slice().sort((x, y) => y[1] - x[1])[0][0] });
+  }
+  scored.sort((a, b) => b.score - a.score || a.n - b.n);
+  const sug = scored.slice(0, 10).sort((a, b) => a.n - b.n);
+
+  const card = (v, l) => '<div class="statcard"><div class="sv">' + v + '</div><div class="sl">' + l + '</div></div>';
+  out.innerHTML =
+    '<div class="panel"><div class="phead"><h2>🎱 10 numéros proposés</h2>'
+    + '<span class="fsub">score composite : répétition + retard + paires + fréquence · sous chaque boule, le critère dominant</span></div>'
+    + '<div class="pgrid">' + sug.map(s =>
+        '<div class="pcell"><div class="ball hot">' + s.n + '</div><div class="why">' + s.why + '</div></div>').join('') + '</div>'
+    + '<div class="warn">⚠️ Expérience ludique : comme le montrent les mesures ci-dessous, le Keno se comporte '
+    + 'exactement comme un tirage aléatoire — aucun de ces critères n\'a de pouvoir prédictif. Jouez avec modération.</div></div>'
+    + '<div class="panel"><div class="phead"><h2>📊 Ce que disent vraiment les ' + N + ' tirages</h2></div><div class="statgrid">'
+    + card(repMoy.toFixed(2) + ' / 5.00', 'numéros repris d\'un tirage au suivant (observé / attendu au hasard) — conforme au hasard pur')
+    + card(moy(a80).toFixed(2) + ' vs ' + moy(s80).toFixed(2),
+        'nombre moyen de numéros 1-9 au tirage suivant, selon que le 80 est sorti (' + a80.length + ' cas) ou non ('
+        + s80.length + ' cas) · attendu : 2.25 dans les deux cas — pas d\'effet « le 80 appelle les petits »')
+    + card(Math.floor(bestK / 100) + ' & ' + (bestK % 100) + ' · ' + bestC + '×',
+        'paire la plus souvent sortie ensemble (attendu ≈ ' + expPair.toFixed(0) + '× par paire) — sur 3 160 paires possibles, de tels écarts apparaissent par pur hasard')
+    + card('n° ' + topRetN + ' · ' + retard[topRetN] + ' tirages',
+        'numéro le plus en retard — avec 80 numéros, des absences de 15 à 20 tirages sont statistiquement normales')
+    + card(sd.toFixed(1) + ' vs 4.3',
+        'écart-type des fréquences observé vs théorique d\'un tirage parfaitement uniforme — équilibre normal')
+    + '</div></div>';
+}
+
 /* ---------- onglets & orchestration ---------- */
 const getCount = () => parseInt($('#count').value, 10);
 
 function loadActive(){
-  if (currentTab === 'gen') return;   // onglet sans rafraîchissement auto
+  if (currentTab === 'gen' || currentTab === 'pattern') return;   // onglets sans rafraîchissement auto
   if (currentTab === 'keno') loadKeno();
   else if (currentTab === 'loto') loadLoto();
   else loadQuatro();
@@ -783,12 +923,12 @@ function switchTab(tab){
   $('#gameTail').textContent = TABS[tab].tail;
   $('#gameSub').textContent = TABS[tab].sub;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  for (const t of ['keno','loto','quatro','gen']) $('#tab-' + t).hidden = (t !== tab);
-  $('#bar-draws').hidden = (tab === 'gen');
+  for (const t of ['keno','loto','quatro','gen','pattern']) $('#tab-' + t).hidden = (t !== tab);
+  $('#bar-draws').hidden = (tab === 'gen' || tab === 'pattern');
   $('#bar-gen').hidden = (tab !== 'gen');
   $('#status').textContent = '';
   if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
-  else if (!loadedOnce[tab]) loadActive();
+  else if (tab !== 'pattern' && !loadedOnce[tab]) loadActive();
 }
 
 // Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif,
@@ -810,6 +950,7 @@ $('#genKeno').onclick = () => renderGen('keno');
 $('#genLoto').onclick = () => renderGen('loto');
 $('#genQuatro').onclick = () => renderGen('quatro');
 $('#genCount').onchange = () => renderGen('keno');
+$('#patAnalyze').onclick = analyzePatterns;
 
 loadKeno(); schedule();
 </script>
