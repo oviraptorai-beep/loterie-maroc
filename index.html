@@ -139,6 +139,32 @@
     box-shadow:0 0 10px rgba(255,209,102,.35), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(255,209,102,.2);
   }
 
+  /* synthèse archive : numéros présents dans ≥6 des 10 tirages suivants */
+  .archsyn { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .archsyn .cell { display:flex; flex-direction:column; align-items:center; gap:5px; }
+  .archsyn .ball { width:50px; flex:0 0 auto; font-size:1.15rem; }
+  .archsyn .cnt { font-size:.7rem; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .ball.c6 {
+    border-color:#4dd9ff; color:#e8fbff;
+    text-shadow:0 0 6px rgba(77,217,255,.9), 0 1px 2px rgba(0,0,0,.8);
+    background:radial-gradient(circle at 32% 28%, #114a5e 0%, #082b38 55%, #04161d 100%);
+    box-shadow:0 0 10px rgba(77,217,255,.35), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(77,217,255,.2);
+  }
+  .ball.c7 {
+    border-color:#ffd166; color:#fff3cf;
+    text-shadow:0 0 6px rgba(255,209,102,.9), 0 1px 2px rgba(0,0,0,.8);
+    background:radial-gradient(circle at 32% 28%, #5e4514 0%, #36260a 55%, #1c1305 100%);
+    box-shadow:0 0 10px rgba(255,209,102,.35), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(255,209,102,.2);
+  }
+  .ball.c8 {
+    border-color:#ff6ad5; color:#ffe6f8;
+    text-shadow:0 0 6px rgba(255,106,213,.9), 0 1px 2px rgba(0,0,0,.8);
+    background:radial-gradient(circle at 32% 28%, #5e1148 0%, #38082b 55%, #1d0416 100%);
+    box-shadow:0 0 10px rgba(255,106,213,.35), inset 0 -4px 8px rgba(0,0,0,.5), inset 0 3px 6px rgba(255,106,213,.2);
+  }
+  .archlegend { margin-top:12px; color:var(--muted); font-size:.72rem; display:flex; gap:14px; flex-wrap:wrap; }
+  .archlegend .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:baseline; }
+
   /* rangée Loto : 6 numéros + complémentaire */
   .lrow { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
   .lrow .ball { width:44px; flex:0 0 auto; font-size:1.02rem; }
@@ -932,6 +958,8 @@ const A64 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_';
 const AMAP = (() => { const m = {}; for (let i = 0; i < 64; i++) m[A64[i]] = i; return m; })();
 const ARCH_EPOCH = Date.UTC(2026, 0, 1);
 let archIndex = null;   // "HH:MM" -> [indices d'enregistrements]
+let archOrder = null;   // indices triés par date croissante
+let archPos   = null;   // index d'enregistrement -> position dans archOrder
 
 const archVal = (o, len) => {
   let v = 0;
@@ -942,14 +970,19 @@ function archInit(){
   if (archIndex) return;
   archIndex = new Map();
   const n = (ARCHIVE_B.length / 21) | 0;
+  const allMins = new Int32Array(n);
   for (let i = 0; i < n; i++){
     const mins = archVal(i * 21 + 3, 4);
+    allMins[i] = mins;
     const hm = mins % 1440;
     const key = String((hm / 60) | 0).padStart(2, '0') + ':' + String(hm % 60).padStart(2, '0');
     let arr = archIndex.get(key);
     if (!arr){ arr = []; archIndex.set(key, arr); }
     arr.push(i);
   }
+  archOrder = Array.from({ length: n }, (_, i) => i).sort((a, b) => allMins[a] - allMins[b]);
+  archPos = new Int32Array(n);
+  archOrder.forEach((idx, p) => { archPos[idx] = p; });
 }
 function archNums(i){
   const o = i * 21 + 7;
@@ -989,36 +1022,81 @@ function renderArchive(){
   const pool = archIndex.get(key) || [];
   const now = marocPartsOf(new Date());
   const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
-  // 3 tirages distincts au hasard dans le créneau (générateur cryptographique)
-  const picks = [];
-  const buf = new Uint32Array(Math.min(24, pool.length * 2 + 1));
-  crypto.getRandomValues(buf);
-  for (let k = 0; k < buf.length && picks.length < Math.min(3, pool.length); k++){
-    const cand = pool[buf[k] % pool.length];
-    if (!picks.includes(cand)) picks.push(cand);
-  }
-  $('#archSub').textContent = 'prochain tirage vers ' + key + ' · 3 tirages historiques de ce créneau ('
-    + pool.length + ' en base)';
   list.innerHTML = '';
-  for (const i of picks){
-    const id = archVal(i * 21, 3);
-    const mins = archVal(i * 21 + 3, 4);
-    const dp = ARCH_EPOCH + mins * 60000;
-    const d = new Date(dp);
-    const card = document.createElement('div');
-    card.className = 'panel draw';
-    const head = document.createElement('div'); head.className = 'dhead';
-    const left = document.createElement('div'); left.className = 'did';
-    left.innerHTML = 'Tirage <span class="num">#' + id + '</span>';
-    const right = document.createElement('div'); right.className = 'dtime';
-    right.innerHTML = '<b>' + DOW[d.getUTCDay()] + ' ' + String(d.getUTCDate()).padStart(2, '0')
-      + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '</b> · ' + key + ' · ' + agoLabel(dp, nowP);
-    head.appendChild(left); head.appendChild(right);
-    const balls = document.createElement('div'); balls.className = 'balls';
-    archNums(i).forEach(n => balls.appendChild(ball(n, false)));
-    card.appendChild(head); card.appendChild(balls);
-    list.appendChild(card);
+  if (!pool.length){
+    $('#archSub').textContent = 'aucun tirage en base pour le prochain créneau';
+    list.innerHTML = '<div class="empty">Aucune donnée pour ce créneau.</div>';
+    return;
   }
+  // 1 tirage au hasard dans le créneau (générateur cryptographique)
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  const i = pool[buf[0] % pool.length];
+  $('#archSub').textContent = 'prochain tirage vers ' + key + ' · 1 tirage historique de ce créneau ('
+    + pool.length + ' en base) + synthèse des 10 suivants';
+
+  const id = archVal(i * 21, 3);
+  const mins = archVal(i * 21 + 3, 4);
+  const dp = ARCH_EPOCH + mins * 60000;
+  const d = new Date(dp);
+  const card = document.createElement('div');
+  card.className = 'panel draw';
+  const head = document.createElement('div'); head.className = 'dhead';
+  const left = document.createElement('div'); left.className = 'did';
+  left.innerHTML = 'Tirage <span class="num">#' + id + '</span>';
+  const right = document.createElement('div'); right.className = 'dtime';
+  right.innerHTML = '<b>' + DOW[d.getUTCDay()] + ' ' + String(d.getUTCDate()).padStart(2, '0')
+    + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '</b> · ' + key + ' · ' + agoLabel(dp, nowP);
+  head.appendChild(left); head.appendChild(right);
+  const balls = document.createElement('div'); balls.className = 'balls';
+  archNums(i).forEach(n => balls.appendChild(ball(n, false)));
+  card.appendChild(head); card.appendChild(balls);
+  list.appendChild(card);
+
+  // synthèse : numéros présents dans au moins 6 des 10 tirages qui suivent chronologiquement
+  const p = archPos[i];
+  const follow = archOrder.slice(p + 1, p + 11);
+  const syn = document.createElement('div');
+  syn.className = 'panel draw';
+  const shead = document.createElement('div'); shead.className = 'dhead';
+  const sleft = document.createElement('div'); sleft.className = 'did';
+  sleft.innerHTML = 'Synthèse <span class="num">' + follow.length + ' tirages suivants</span>';
+  const sright = document.createElement('div'); sright.className = 'dtime';
+  sright.textContent = 'numéros présents dans au moins 6 tirages sur ' + follow.length;
+  shead.appendChild(sleft); shead.appendChild(sright);
+  syn.appendChild(shead);
+  if (follow.length < 10){
+    const w = document.createElement('div'); w.className = 'empty';
+    w.textContent = 'Tirage en fin de base : seulement ' + follow.length + ' tirage(s) suivant(s) disponible(s).';
+    syn.appendChild(w);
+  }
+  const counts = new Uint8Array(81);
+  for (const j of follow) archNums(j).forEach(n => counts[n]++);
+  const commons = [];
+  for (let n = 1; n <= 80; n++) if (counts[n] >= 6) commons.push(n);
+  if (!commons.length){
+    const e = document.createElement('div'); e.className = 'empty';
+    e.textContent = 'Aucun numéro commun à au moins 6 de ces tirages.';
+    syn.appendChild(e);
+  } else {
+    const row = document.createElement('div'); row.className = 'archsyn';
+    for (const n of commons){
+      const cell = document.createElement('div'); cell.className = 'cell';
+      const cls = counts[n] >= 8 ? 'c8' : (counts[n] === 7 ? 'c7' : 'c6');
+      cell.appendChild(ball(n, false, cls));
+      const cnt = document.createElement('div'); cnt.className = 'cnt';
+      cnt.textContent = counts[n] + ' fois / ' + follow.length;
+      cell.appendChild(cnt);
+      row.appendChild(cell);
+    }
+    syn.appendChild(row);
+  }
+  const leg = document.createElement('div'); leg.className = 'archlegend';
+  leg.innerHTML = '<span><span class="dot" style="background:#4dd9ff"></span>6 fois</span>'
+    + '<span><span class="dot" style="background:#ffd166"></span>7 fois</span>'
+    + '<span><span class="dot" style="background:#ff6ad5"></span>8 fois et +</span>';
+  syn.appendChild(leg);
+  list.appendChild(syn);
 }
 
 /* ---------- onglets & orchestration ---------- */
