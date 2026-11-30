@@ -37,6 +37,10 @@
     --neon:#ff6ad5; --neonrgb:255,106,213;
     --ball1:#5e1448; --ball2:#330a27; --ball3:#1a0413;
   }
+  body.theme-communs {
+    --neon:#d4ff3d; --neonrgb:212,255,61;
+    --ball1:#4a5e14; --ball2:#28330a; --ball3:#141a04;
+  }
   body {
     --line:rgba(var(--neonrgb),.16);
     --line-strong:rgba(var(--neonrgb),.45);
@@ -73,6 +77,7 @@
   .tab[data-tab="gen"]    { --tc:#ff3d5e; --tcr:255,61,94; }
   .tab[data-tab="pattern"]{ --tc:#ffb84d; --tcr:255,184,77; }
   .tab[data-tab="archive"]{ --tc:#ff6ad5; --tcr:255,106,213; }
+  .tab[data-tab="communs"]{ --tc:#d4ff3d; --tcr:212,255,61; }
   .tab:hover { color:var(--txt); }
   .tab.active {
     color:var(--tc); border-color:var(--tc);
@@ -164,6 +169,16 @@
   }
   .archlegend { margin-top:12px; color:var(--muted); font-size:.72rem; display:flex; gap:14px; flex-wrap:wrap; }
   .archlegend .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:5px; vertical-align:baseline; }
+
+  /* onglet Communs : paires de tirages consécutifs */
+  .cpair { padding:10px 0; border-top:1px solid var(--line); }
+  .cpair:first-of-type { border-top:0; padding-top:2px; }
+  .cpair .cplab { color:var(--muted); font-size:.78rem; margin-bottom:8px; }
+  .cpair .cplab b { color:var(--txt); }
+  .crow { display:flex; gap:6px; flex-wrap:wrap; }
+  .crow .ball { width:38px; flex:0 0 auto; font-size:.86rem; }
+  .cnone { color:var(--muted); font-size:.8rem; padding:6px 0; }
+  .ball.dim { opacity:.32; box-shadow:none; }
 
   /* rangée Loto : 6 numéros + complémentaire */
   .lrow { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
@@ -291,6 +306,7 @@
     <button class="tab" data-tab="gen">Random</button>
     <button class="tab" data-tab="pattern">Pattern</button>
     <button class="tab" data-tab="archive">Archive</button>
+    <button class="tab" data-tab="communs">Communs</button>
   </nav>
 
   <!-- barre de contrôle commune aux trois jeux -->
@@ -320,7 +336,12 @@
     <button class="gbtn g-quatro" id="genQuatro">🎲 Générer grilles Quatro</button>
   </div>
 
-  <div class="autorow"><label>actualisation automatique chaque minute</label></div>
+  <!-- barre de l'onglet Communs (nombre de tirages fixe : 4) -->
+  <div class="bar" id="bar-communs" hidden>
+    <button class="primary refresh">Actualiser</button>
+  </div>
+
+  <div class="autorow" id="autorow"><label>actualisation automatique chaque minute</label></div>
   <div class="status" id="status"></div>
 
   <div class="wrap">
@@ -356,6 +377,9 @@
         <button class="primary" id="archRefresh">🎲 Rafraîchir</button>
       </div>
       <div id="archList"></div>
+    </section>
+    <section id="tab-communs" hidden>
+      <div id="comList"><div class="empty">Chargement…</div></div>
     </section>
   </div>
   <footer>Données non officielles, récupérées directement depuis eloterie.ma depuis votre navigateur.
@@ -432,27 +456,45 @@ function parseLoto(dr){
   return { main, comp, joker };
 }
 
+// Exécute des tâches async avec au plus `limit` requêtes simultanées (plus rapide que
+// l'une après l'autre, sans saturer le site). Renvoie [{ok, v}|{ok:false, e}] dans l'ordre.
+async function pool(tasks, limit){
+  const out = new Array(tasks.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < tasks.length){
+      const i = next++;
+      try { out[i] = { ok:true, v: await tasks[i]() }; }
+      catch (e) { out[i] = { ok:false, e }; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
+  return out;
+}
+
 // KENO — les `count` tirages les plus récents (~5 min/tirage, API par heure).
 async function collectLatest(count){
   const nowInstant = new Date();
   const now = marocPartsOf(nowInstant);
   const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
   const hoursNeeded = Math.ceil(count * 5 / 60) + 2;   // ~5 min/tirage, + marge
-  const seen = {};
-  let errors = 0;
+  const tasks = [];
   for (let i = 0; i <= hoursNeeded; i++){
     const p = marocPartsOf(new Date(nowInstant.getTime() - i * 3600 * 1000));
-    try {
-      const arr = await fetchHour(p.Y, p.M, p.D, p.H);
-      for (const dr of arr){
-        const id = (dr['draw-id'] || {}).number;
-        const t = parseDrawDate(dr);
-        if (!id || !t) continue;
-        const numbers = extractNumbers(dr);
-        if (!numbers.length) continue;
-        seen[id] = { draw:id, dp:t.dp, time:t.time, numbers };
-      }
-    } catch (e) { errors++; }
+    tasks.push(() => fetchHour(p.Y, p.M, p.D, p.H));
+  }
+  const seen = {};
+  let errors = 0;
+  for (const r of await pool(tasks, 4)){
+    if (!r.ok || !Array.isArray(r.v)){ errors++; continue; }
+    for (const dr of r.v){
+      const id = (dr['draw-id'] || {}).number;
+      const t = parseDrawDate(dr);
+      if (!id || !t) continue;
+      const numbers = extractNumbers(dr);
+      if (!numbers.length) continue;
+      seen[id] = { draw:id, dp:t.dp, time:t.time, numbers };
+    }
   }
   const draws = Object.values(seen).filter(x => x.dp <= nowP)
     .sort((a,b) => b.dp - a.dp).slice(0, count);
@@ -465,23 +507,25 @@ async function collectQuatro(count){
   const now = marocPartsOf(nowInstant);
   const nowP = pseudo(now.Y, now.M, now.D, now.H, now.Min);
   const daysNeeded = Math.ceil(count / 16) + 1;
-  const seen = {};
-  let ok = 0, errors = 0;
+  const tasks = [];
   for (let i = 0; i <= daysNeeded; i++){
     const p = marocPartsOf(new Date(nowInstant.getTime() - i * 86400 * 1000));
-    try {
-      const arr = await fetchQuatroDay(p.Y, p.M, p.D);
-      ok++;
-      for (const dr of arr){
-        const id = (dr['draw-id'] || {}).number;
-        const yr = (dr['draw-id'] || {}).year || '';
-        const t = parseDrawDate(dr);
-        if (!id || !t) continue;
-        const digits = extractOrdered(dr);          // ordre du tirage conservé
-        if (digits.length !== 4) continue;
-        seen[yr + '/' + id] = { draw:id, dp:t.dp, time:t.time, date:t.date, digits };
-      }
-    } catch (e) { errors++; }
+    tasks.push(() => fetchQuatroDay(p.Y, p.M, p.D));
+  }
+  const seen = {};
+  let ok = 0, errors = 0;
+  for (const r of await pool(tasks, 4)){
+    if (!r.ok || !Array.isArray(r.v)){ errors++; continue; }
+    ok++;
+    for (const dr of r.v){
+      const id = (dr['draw-id'] || {}).number;
+      const yr = (dr['draw-id'] || {}).year || '';
+      const t = parseDrawDate(dr);
+      if (!id || !t) continue;
+      const digits = extractOrdered(dr);          // ordre du tirage conservé
+      if (digits.length !== 4) continue;
+      seen[yr + '/' + id] = { draw:id, dp:t.dp, time:t.time, date:t.date, digits };
+    }
   }
   const draws = Object.values(seen).filter(x => x.dp <= nowP)
     .sort((a,b) => b.dp - a.dp).slice(0, count);
@@ -516,6 +560,18 @@ async function collectLoto(count){
   const draws = Object.values(seen).filter(x => x.dp <= nowP).sort((a,b) => b.dp - a.dp).slice(0, count);
   return { draws, errors, nowP };
 }
+
+// Pour chaque numéro : dans combien des tirages donnés il apparaît (Map n -> nb de tirages).
+function commonCounts(draws){
+  const c = new Map();
+  for (const d of draws) for (const n of new Set(d.numbers)) c.set(n, (c.get(n) || 0) + 1);
+  return c;
+}
+// Numéros présents à la fois dans les deux tirages, triés.
+function intersect(a, b){
+  const s = new Set(b);
+  return a.filter(n => s.has(n)).sort((x, y) => x - y);
+}
 /* ====================== DATA_END ====================== */
 
 /* ---------- UI ---------- */
@@ -523,7 +579,13 @@ const $ = s => document.querySelector(s);
 const DOW = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
 let timer = null;
 let currentTab = 'keno';
-const loadedOnce = { keno:false, loto:false, quatro:false, gen:false };
+const loadedOnce = { keno:false, loto:false, quatro:false, gen:false, communs:false };
+const COM_N = 4;                                   // onglet Communs : nombre de tirages comparés
+const NO_AUTO = new Set(['gen', 'pattern', 'archive']);   // onglets sans rafraîchissement auto
+let lastLoad = 0;
+// N'écrit le statut que si l'onglet qui a lancé le chargement est toujours affiché
+// (sinon un chargement lent écraserait le statut de l'onglet ouvert entre-temps).
+function setStatus(tab, html){ if (currentTab === tab) $('#status').innerHTML = html; }
 let hotSet = new Set(), lHotSet = new Set(), qHotSet = new Set();
 
 const TABS = {
@@ -533,6 +595,7 @@ const TABS = {
   gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
   pattern:{ name:'PATTERN', tail:'',     sub:'analyse statistique des 100 derniers tirages Keno · expérience ludique' },
   archive:{ name:'ARCHIVE', tail:'',     sub:'base locale de 15 012 tirages Keno (03/03 → 11/07/2026) · aucune requête réseau' },
+  communs:{ name:'COMMUNS', tail:'',     sub:'numéros Keno communs aux 4 derniers tirages · actualisation chaque minute' },
 };
 
 function ball(n, hot, cls){
@@ -615,24 +678,30 @@ function renderKeno(res){
     return;
   }
   list.innerHTML = '';
-  res.draws.forEach((d,i) => {
-    const card = document.createElement('div');
-    card.className = 'panel draw' + (i === 0 ? ' newest' : '');
-    const head = document.createElement('div'); head.className = 'dhead';
-    const left = document.createElement('div'); left.className = 'did';
-    left.innerHTML = 'Tirage <span class="num">#' + d.draw + '</span>' + (i === 0 ? '<span class="badge">dernier</span>' : '');
-    const right = document.createElement('div'); right.className = 'dtime';
-    right.innerHTML = '<b>' + d.time + '</b> · ' + agoLabel(d.dp, res.nowP);
-    head.appendChild(left); head.appendChild(right);
-    const balls = document.createElement('div'); balls.className = 'balls';
-    d.numbers.forEach(n => balls.appendChild(ball(n, hotSet.has(n))));
-    card.appendChild(head); card.appendChild(balls);
-    list.appendChild(card);
+  res.draws.forEach((d,i) => list.appendChild(kenoCard(d, i === 0, res.nowP, n => hotSet.has(n))));
+}
+
+// Carte d'un tirage Keno. `mark(n)` : true => boule surlignée, ou une classe CSS (ex. 'c7').
+function kenoCard(d, newest, nowP, mark){
+  const card = document.createElement('div');
+  card.className = 'panel draw' + (newest ? ' newest' : '');
+  const head = document.createElement('div'); head.className = 'dhead';
+  const left = document.createElement('div'); left.className = 'did';
+  left.innerHTML = 'Tirage <span class="num">#' + d.draw + '</span>' + (newest ? '<span class="badge">dernier</span>' : '');
+  const right = document.createElement('div'); right.className = 'dtime';
+  right.innerHTML = '<b>' + d.time + '</b> · ' + agoLabel(d.dp, nowP);
+  head.appendChild(left); head.appendChild(right);
+  const balls = document.createElement('div'); balls.className = 'balls';
+  d.numbers.forEach(n => {
+    const m = mark(n);
+    balls.appendChild(ball(n, m === true, typeof m === 'string' ? m : ''));
   });
+  card.appendChild(head); card.appendChild(balls);
+  return card;
 }
 
 async function loadKeno(){
-  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  setStatus('keno', '<span class="spin"></span> mise à jour…');
   try {
     const res = await collectLatest(getCount());
     renderFreq(res.draws);   // d'abord, pour connaître les numéros "chauds" à surligner
@@ -640,10 +709,94 @@ async function loadKeno(){
     renderPredict(res.draws);
     loadedOnce.keno = true;
     const t = new Date().toLocaleTimeString('fr-FR');
-    $('#status').textContent = res.draws.length + ' dernier(s) tirage(s) · maj ' + t;
+    setStatus('keno', res.draws.length + ' dernier(s) tirage(s) · maj ' + t);
   } catch (e){
     $('#list').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
-    $('#status').textContent = '';
+    setStatus('keno', '');
+  }
+}
+
+/* ---------- COMMUNS (numéros partagés par les 4 derniers tirages Keno) ---------- */
+// Au hasard (20 numéros sur 80, p = 1/4 par tirage), on attend en moyenne :
+//   80 × (1/4)^4 ≈ 0,3 numéro commun aux 4 · 80 × 4 × (1/4)^3 × 3/4 ≈ 3,75 dans exactement 3
+//   80 × (1/4)^2 = 5 numéros communs entre deux tirages consécutifs.
+function comCell(n, cls, label){
+  return '<div class="cell"><div class="ball ' + cls + '">' + n + '</div><div class="cnt">' + label + '</div></div>';
+}
+
+function renderCommuns(res){
+  const box = $('#comList');
+  const draws = res.draws;
+  if (draws.length < COM_N){
+    box.innerHTML = '<div class="empty">Seulement ' + draws.length + ' tirage(s) récupéré(s), il en faut ' + COM_N + '.'
+      + (res.errors ? '<br>Connexion difficile au service eloterie.ma.' : '') + '</div>';
+    return;
+  }
+  const cnt = commonCounts(draws);
+  const withCount = k => [...cnt].filter(([, c]) => c === k).map(([n]) => n).sort((a, b) => a - b);
+  const all = withCount(COM_N), most = withCount(COM_N - 1);
+
+  // 1) communs aux 4
+  let html = '<div class="panel"><div class="phead"><h2>🔗 Communs aux ' + COM_N + ' tirages</h2>'
+    + '<span class="fsub">tirages #' + draws[COM_N - 1].draw + ' → #' + draws[0].draw
+    + ' (' + draws[COM_N - 1].time + ' → ' + draws[0].time + ')</span></div>';
+  html += all.length
+    ? '<div class="archsyn">' + all.map(n => comCell(n, 'c8', COM_N + '/' + COM_N)).join('') + '</div>'
+    : '<div class="cnone">Aucun numéro n\'est sorti dans les ' + COM_N + ' tirages — c\'est le cas le plus fréquent '
+      + '(≈ 0,3 numéro attendu au hasard).</div>';
+  html += '</div>';
+
+  // 2) présents dans 3 des 4 (sous chaque boule : l'heure du tirage où il manque)
+  html += '<div class="panel"><div class="phead"><h2>✨ Présents dans ' + (COM_N - 1) + ' tirages sur ' + COM_N + '</h2>'
+    + '<span class="fsub">sous chaque boule, le tirage où il manque · ≈ 3,75 attendus au hasard</span></div>';
+  html += most.length
+    ? '<div class="archsyn">' + most.map(n => {
+        const miss = draws.find(d => !d.numbers.includes(n));
+        return comCell(n, 'c7', 'sauf ' + miss.time);
+      }).join('') + '</div>'
+    : '<div class="cnone">Aucun.</div>';
+  html += '</div>';
+
+  // 3) d'un tirage au suivant
+  html += '<div class="panel"><div class="phead"><h2>🔁 D\'un tirage au suivant</h2>'
+    + '<span class="fsub">numéros repris · ≈ 5 attendus au hasard</span></div>';
+  for (let i = COM_N - 1; i > 0; i--){
+    const a = draws[i], b = draws[i - 1];
+    const both = intersect(a.numbers, b.numbers);
+    html += '<div class="cpair"><div class="cplab"><b>' + a.time + ' → ' + b.time + '</b> · '
+      + both.length + ' commun' + (both.length > 1 ? 's' : '') + '</div>'
+      + (both.length
+          ? '<div class="crow">' + both.map(n => '<div class="ball' + (cnt.get(n) >= COM_N - 1 ? ' ' + (cnt.get(n) === COM_N ? 'c8' : 'c7') : '') + '">' + n + '</div>').join('') + '</div>'
+          : '<div class="cnone">Aucun.</div>')
+      + '</div>';
+  }
+  html += '<div class="archlegend">'
+    + '<span><span class="dot" style="background:#ff6ad5"></span>dans les ' + COM_N + ' tirages</span>'
+    + '<span><span class="dot" style="background:#ffd166"></span>dans ' + (COM_N - 1) + ' tirages</span>'
+    + '<span><span class="dot" style="background:var(--neon)"></span>dans 2 tirages</span>'
+    + '<span><span class="dot" style="background:var(--neon);opacity:.32"></span>un seul tirage (cartes ci-dessous)</span></div>'
+    + '<div class="warn">⚠️ Chaque tirage Keno est indépendant : un numéro commun aux derniers tirages n\'a pas plus de chances '
+    + 'de ressortir au prochain. Jouez avec modération.</div></div>';
+  box.innerHTML = html;
+
+  // 4) les 4 tirages, numéros partagés surlignés
+  const mark = n => {
+    const c = cnt.get(n);
+    return c === COM_N ? 'c8' : c === COM_N - 1 ? 'c7' : c === 2 ? true : 'dim';
+  };
+  draws.forEach((d, i) => box.appendChild(kenoCard(d, i === 0, res.nowP, mark)));
+}
+
+async function loadCommuns(){
+  setStatus('communs', '<span class="spin"></span> mise à jour…');
+  try {
+    const res = await collectLatest(COM_N);
+    renderCommuns(res);
+    loadedOnce.communs = true;
+    setStatus('communs', 'comparaison des ' + res.draws.length + ' derniers tirages · maj ' + new Date().toLocaleTimeString('fr-FR'));
+  } catch (e){
+    $('#comList').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
+    setStatus('communs', '');
   }
 }
 
@@ -701,17 +854,17 @@ function renderLoto(res){
 }
 
 async function loadLoto(){
-  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  setStatus('loto', '<span class="spin"></span> mise à jour…');
   try {
     const res = await collectLoto(getCount());
     renderLotoFreq(res.draws);
     renderLoto(res);
     loadedOnce.loto = true;
     const t = new Date().toLocaleTimeString('fr-FR');
-    $('#status').textContent = res.draws.length + ' tirage(s) · maj ' + t;
+    setStatus('loto', res.draws.length + ' tirage(s) · maj ' + t);
   } catch (e){
     $('#llist').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
-    $('#status').textContent = '';
+    setStatus('loto', '');
   }
 }
 
@@ -757,17 +910,17 @@ function renderQuatro(res){
 }
 
 async function loadQuatro(){
-  $('#status').innerHTML = '<span class="spin"></span> mise à jour…';
+  setStatus('quatro', '<span class="spin"></span> mise à jour…');
   try {
     const res = await collectQuatro(getCount());
     renderQuatroFreq(res.draws);
     renderQuatro(res);
     loadedOnce.quatro = true;
     const t = new Date().toLocaleTimeString('fr-FR');
-    $('#status').textContent = res.draws.length + ' tirage(s) · maj ' + t;
+    setStatus('quatro', res.draws.length + ' tirage(s) · maj ' + t);
   } catch (e){
     $('#qlist').innerHTML = '<div class="err">Erreur : ' + e.message + '</div>';
-    $('#status').textContent = '';
+    setStatus('quatro', '');
   }
 }
 
@@ -1103,35 +1256,44 @@ function renderArchive(){
 const getCount = () => parseInt($('#count').value, 10);
 
 function loadActive(){
-  if (currentTab === 'gen' || currentTab === 'pattern' || currentTab === 'archive') return;   // onglets sans rafraîchissement auto
+  if (NO_AUTO.has(currentTab)) return;
+  lastLoad = Date.now();
   if (currentTab === 'keno') loadKeno();
   else if (currentTab === 'loto') loadLoto();
-  else loadQuatro();
+  else if (currentTab === 'quatro') loadQuatro();
+  else if (currentTab === 'communs') loadCommuns();
 }
 
 function switchTab(tab){
-  if (tab === currentTab) return;
+  if (!TABS[tab] || tab === currentTab) return;
   currentTab = tab;
+  try { localStorage.setItem('tab', tab); } catch (e) {}   // rouvre le dernier onglet utilisé
   document.body.className = 'theme-' + tab;
   $('#gameName').textContent = TABS[tab].name;
   $('#gameTail').textContent = TABS[tab].tail;
   $('#gameSub').textContent = TABS[tab].sub;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  for (const t of ['keno','loto','quatro','gen','pattern','archive']) $('#tab-' + t).hidden = (t !== tab);
-  $('#bar-draws').hidden = (tab === 'gen' || tab === 'pattern' || tab === 'archive');
+  for (const t of Object.keys(TABS)) $('#tab-' + t).hidden = (t !== tab);
+  $('#bar-draws').hidden = !['keno', 'loto', 'quatro'].includes(tab);
   $('#bar-gen').hidden = (tab !== 'gen');
+  $('#bar-communs').hidden = (tab !== 'communs');
+  $('#autorow').hidden = NO_AUTO.has(tab);
   $('#status').textContent = '';
   if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
   else if (tab === 'archive'){ renderArchive(); }   // recalcule le prochain créneau à chaque ouverture
   else if (tab !== 'pattern' && !loadedOnce[tab]) loadActive();
 }
 
-// Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif,
-// pour ne pas trop solliciter le site.
+// Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif et
+// seulement si la page est visible, pour ne pas solliciter le site inutilement.
 function schedule(){
   if (timer){ clearInterval(timer); timer = null; }
-  timer = setInterval(loadActive, 60000);
+  timer = setInterval(() => { if (!document.hidden) loadActive(); }, 60000);
 }
+// Retour sur la page après plus d'une minute en arrière-plan : mise à jour immédiate.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - lastLoad > 60000) loadActive();
+});
 
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
 document.querySelectorAll('.refresh').forEach(b => b.onclick = loadActive);
@@ -1148,7 +1310,11 @@ $('#genCount').onchange = () => renderGen('keno');
 $('#patAnalyze').onclick = analyzePatterns;
 $('#archRefresh').onclick = renderArchive;
 
-loadKeno(); schedule();
+let savedTab = null;
+try { savedTab = localStorage.getItem('tab'); } catch (e) {}
+if (savedTab && savedTab !== 'keno' && TABS[savedTab]) switchTab(savedTab);
+else loadActive();
+schedule();
 </script>
 </body>
 </html>
