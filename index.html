@@ -29,13 +29,13 @@
     --neon:#ff3d5e; --neonrgb:255,61,94;
     --ball1:#5e1428; --ball2:#330a16; --ball3:#1a040b;
   }
-  body.theme-pattern {
-    --neon:#ffb84d; --neonrgb:255,184,77;
-    --ball1:#5e4514; --ball2:#33260a; --ball3:#1a1204;
-  }
   body.theme-archive {
     --neon:#ff6ad5; --neonrgb:255,106,213;
     --ball1:#5e1448; --ball2:#330a27; --ball3:#1a0413;
+  }
+  body.theme-grille {
+    --neon:#ff4a50; --neonrgb:255,74,80;
+    --ball1:#e1656a; --ball2:#d22228; --ball3:#8f151a;
   }
   body.theme-regles {
     --neon:#6a8cff; --neonrgb:106,140,255;
@@ -79,10 +79,94 @@
   .tab[data-tab="loto"]   { --tc:#3aff9e; --tcr:58,255,158; }
   .tab[data-tab="quatro"] { --tc:#c47dff; --tcr:196,125,255; }
   .tab[data-tab="gen"]    { --tc:#ff3d5e; --tcr:255,61,94; }
-  .tab[data-tab="pattern"]{ --tc:#ffb84d; --tcr:255,184,77; }
   .tab[data-tab="archive"]{ --tc:#ff6ad5; --tcr:255,106,213; }
   .tab[data-tab="communs"]{ --tc:#d4ff3d; --tcr:212,255,61; }
   .tab[data-tab="regles"] { --tc:#6a8cff; --tcr:106,140,255; }
+  .tab[data-tab="grille"] { --tc:#ff4a50; --tcr:255,74,80; }
+
+  /* onglet Grille : style de l'écran de tirage du Keno marocain
+     (fond rouge à vague, boules dorées, boule sortie = disque blanc cerclé d'or, panneau blanc à droite) */
+  .kboard {
+    display:flex; margin:14px 0 0; border-radius:16px 16px 0 0; overflow:hidden; position:relative;
+    font-family:"Arial Black","Segoe UI Black","Segoe UI",system-ui,sans-serif; font-weight:900;
+    background:
+      radial-gradient(ellipse 95% 55% at 8% 112%, rgba(255,255,255,.07) 0 60%, transparent 60.5%),
+      radial-gradient(ellipse 80% 45% at 92% -10%, rgba(0,0,0,.16) 0 60%, transparent 60.5%),
+      linear-gradient(135deg, #cf1b2c 0%, #b3121f 50%, #900d18 100%);
+    box-shadow:0 10px 34px rgba(0,0,0,.5);
+  }
+  .kfield { flex:1; min-width:0; padding:14px 12px 14px 14px; }
+  .kgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:7px; }
+  /* boule au repos : sphère dorée brillante, numéro gravé */
+  .kbtn {
+    aspect-ratio:1/1; border-radius:50%; padding:0; min-width:0; border:0; cursor:pointer;
+    font-family:inherit; font-weight:900; font-size:clamp(.66rem,2.7vw,1rem); font-variant-numeric:tabular-nums;
+    color:rgba(96,58,0,.82); text-shadow:0 1px 0 rgba(255,240,170,.6);
+    background:radial-gradient(circle at 34% 27%, #fffbe2 0%, #ffe58a 10%, #f7c932 28%, #e0a300 55%, #b07600 80%, #7a4f00 100%);
+    box-shadow:0 3px 5px rgba(70,0,0,.5), inset 0 -3px 6px rgba(110,60,0,.35);
+    transition:transform .09s ease-out, box-shadow .09s ease-out, background .12s, color .12s;
+    -webkit-user-select:none; user-select:none;
+  }
+  .kbtn:hover { filter:brightness(1.08); box-shadow:0 3px 5px rgba(70,0,0,.5), inset 0 -3px 6px rgba(110,60,0,.35), 0 0 0 2px rgba(255,226,120,.55); }
+  .kbtn:active { transform:scale(.95); }
+  /* boule choisie : disque blanc cerclé d'or, gros numéro noir, enfoncée */
+  .kbtn.on, .kbtn.on:hover, .kbtn.on:active {
+    filter:none; transform:translateY(2px) scale(.92);
+    color:#111; text-shadow:none; font-size:clamp(.78rem,3.3vw,1.28rem); letter-spacing:-.02em;
+    background:radial-gradient(circle at 50% 55%, #ffffff 0%, #ffffff 70%, #f1f1f1 100%);
+    box-shadow:0 0 0 2px #d9a300, 0 0 0 3px #fff0a6, inset 0 3px 6px rgba(0,0,0,.3);
+  }
+  /* panneau blanc à bord courbe, à droite */
+  .kside {
+    flex:0 0 196px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    padding:18px 12px 18px 30px; text-align:center;
+    background:
+      radial-gradient(ellipse 130% 45% at 100% 108%, #cfcfcf 0 55%, transparent 55.5%),
+      linear-gradient(165deg, #ffffff 0%, #f1f1f1 55%, #dedede 100%);
+    border-radius:160px 0 0 160px / 50% 0 0 50%;
+  }
+  /* logo Keno (image du site officiel, chargée depuis eloterie.ma) ; texte de secours si elle ne charge pas */
+  .klogo { width:100%; max-width:150px; height:auto; display:block; filter:drop-shadow(0 3px 4px rgba(0,0,0,.25)); }
+  .klogo-txt { color:#d22228; font-size:2rem; font-style:italic; letter-spacing:-.02em; text-shadow:0 2px 0 #fff, 0 3px 4px rgba(0,0,0,.3); }
+  .kinfo { display:flex; flex-direction:column; align-items:center; max-width:100%; }
+  .klab { color:#7d0f19; font-style:italic; font-size:.8rem; text-transform:uppercase; letter-spacing:.02em; line-height:1.2; }
+  .kval { color:#e3202f; font-size:1.9rem; line-height:1.05; font-variant-numeric:tabular-nums; }
+  .kval small { font-size:.55em; color:#7d0f19; }
+  .kdate { color:#7d0f19; font-size:.95rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .ktime { color:#e3202f; font-size:1.5rem; line-height:1.1; font-variant-numeric:tabular-nums; }
+  /* 10 numéros atteints : les autres boules s'éteignent ; secousse si on insiste */
+  .kgrid.full .kbtn:not(.on) { filter:saturate(.45) brightness(.72); cursor:not-allowed; }
+  .kbtn.nope { animation:knope .32s ease-in-out; }
+  @keyframes knope { 20%,60% { transform:translateX(-4px); } 40%,80% { transform:translateX(4px); } }
+  .kmsg { float:right; color:#ffd150; font-style:normal; text-transform:none; letter-spacing:0; font-size:.8rem;
+    opacity:0; transition:opacity .25s; }
+  .kmsg.show { opacity:1; }
+  /* ligne « Ma sélection » sous la grille : les boules choisies, comme un tirage */
+  .kline {
+    margin:0 0 14px; padding:10px 14px 14px; border-radius:0 0 16px 16px; border-top:3px solid #d9a300;
+    background:linear-gradient(180deg, #9a0f1b, #760a14); box-shadow:0 10px 34px rgba(0,0,0,.5);
+    font-family:"Arial Black","Segoe UI Black","Segoe UI",system-ui,sans-serif; font-weight:900;
+  }
+  .kline-head { color:#fff; font-style:italic; text-transform:uppercase; letter-spacing:.05em; font-size:.85rem; margin-bottom:9px; }
+  .kpicks { display:flex; flex-wrap:wrap; gap:9px; min-height:40px; align-items:center; padding:2px 3px; }
+  .kpick {
+    width:clamp(26px,7.4vw,40px); aspect-ratio:1/1; border-radius:50%; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center; position:relative; z-index:5;
+    font-size:clamp(.7rem,2.6vw,1rem); color:#111; letter-spacing:-.02em; font-variant-numeric:tabular-nums;
+    background:#fff; box-shadow:0 0 0 2px #d9a300, 0 0 0 3px #fff0a6, 0 3px 6px rgba(0,0,0,.4);
+    will-change:transform;
+  }
+  .kempty { color:rgba(255,255,255,.78); font-size:.82rem; font-family:system-ui,sans-serif; font-weight:600; }
+  /* écran étroit : le panneau passe au-dessus de la grille, en ligne */
+  @media (max-width:620px){
+    .kboard { flex-direction:column; }
+    .kside { order:-1; flex:0 0 auto; flex-direction:row; justify-content:space-around; gap:10px;
+      padding:12px 10px; border-radius:0 0 50% 50% / 0 0 26px 26px; }
+    .klogo { max-width:104px; }
+    .kval, .ktime { font-size:1.35rem; }
+    .kdate { font-size:.85rem; }
+    .klab { font-size:.68rem; }
+  }
 
   /* onglet Règles : explication des contraintes sous chaque grille */
   .rnote { margin-top:10px; display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:.74rem; line-height:1.4; }
@@ -269,13 +353,6 @@
     --line:rgba(196,125,255,.16); --line-strong:rgba(196,125,255,.45);
   }
 
-  /* ------- analyse de patterns ------- */
-  .statgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:10px; }
-  .statcard { border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:rgba(var(--neonrgb),.04); }
-  .statcard .sv { font-size:1.02rem; font-weight:800; color:var(--neon); text-shadow:0 0 8px rgba(var(--neonrgb),.4); }
-  .statcard .sl { color:var(--muted); font-size:.72rem; margin-top:3px; line-height:1.4; }
-  .pcell .why { font-size:.58rem; color:var(--neon); margin-top:2px; }
-  .patmsg { color:var(--muted); font-size:.78rem; margin-top:10px; min-height:16px; }
 
   /* ------- prédiction (Keno) ------- */
   .pgrid { display:grid; grid-template-columns:repeat(10,1fr); gap:8px; }
@@ -285,6 +362,9 @@
   .warn { color:#8aa5c5; font-size:.68rem; margin-top:12px; line-height:1.45; border-top:1px solid var(--line); padding-top:10px; }
 
   @media (max-width:430px){
+    .kgrid, .kpicks { gap:4px; }
+    .kfield { padding:10px 8px; }
+    .kline { padding:10px 8px 12px; }
     .wrap { padding:6px 10px 60px; }
     .panel { padding:12px 10px; }
     .tab { padding:8px 14px; font-size:.8rem; }
@@ -316,10 +396,10 @@
     <button class="tab" data-tab="loto">Loto</button>
     <button class="tab" data-tab="quatro">Quatro</button>
     <button class="tab" data-tab="gen">Random</button>
-    <button class="tab" data-tab="pattern">Pattern</button>
     <button class="tab" data-tab="archive">Archive</button>
     <button class="tab" data-tab="communs">Communs</button>
     <button class="tab" data-tab="regles">Règles</button>
+    <button class="tab" data-tab="grille">Grille</button>
   </nav>
 
   <!-- barre de contrôle commune aux trois jeux -->
@@ -351,6 +431,10 @@
 
   <!-- barre de l'onglet Communs (nombre de tirages fixe : 4) -->
   <!-- barre de l'onglet Règles -->
+  <!-- barre de l'onglet Grille -->
+  <div class="bar" id="bar-grille" hidden>
+    <button class="primary" id="pickClear">🧹 Effacer la sélection</button>
+  </div>
   <div class="bar" id="bar-regles" hidden>
     <button class="primary" id="reglesGen">🎲 Générer 5 grilles</button>
   </div>
@@ -378,15 +462,6 @@
     <section id="tab-gen" hidden>
       <div id="genList"></div>
     </section>
-    <section id="tab-pattern" hidden>
-      <div class="panel">
-        <div class="phead"><h2>🔍 Analyse de séquences</h2>
-          <span class="fsub">statistiques réelles sur les 100 derniers tirages Keno</span></div>
-        <button class="primary" id="patAnalyze">🔍 Analyser les 100 derniers tirages</button>
-        <div class="patmsg" id="patMsg"></div>
-      </div>
-      <div id="patOut"></div>
-    </section>
     <section id="tab-archive" hidden>
       <div class="panel">
         <div class="phead"><h2>🗂 Même horaire, autres jours</h2>
@@ -394,6 +469,23 @@
         <button class="primary" id="archRefresh">🎲 Rafraîchir</button>
       </div>
       <div id="archList"></div>
+    </section>
+    <section id="tab-grille" hidden>
+      <div class="kboard">
+        <div class="kfield">
+          <div class="kgrid" id="kgrid" role="group" aria-label="Grille Keno de 1 à 80"></div>
+        </div>
+        <aside class="kside">
+          <img class="klogo" src="https://www.eloterie.ma/documents/20142/0/logo-keno%403x.png" alt="KENO"
+               referrerpolicy="no-referrer" onerror="this.outerHTML='&lt;div class=&quot;klogo-txt&quot;&gt;KENO&lt;/div&gt;'">
+          <div class="kinfo"><div class="klab">Numéros<br>choisis :</div><div class="kval" id="pickCount">0</div></div>
+          <div class="kinfo"><div class="kdate" id="kdate"></div><div class="ktime" id="ktime"></div></div>
+        </aside>
+      </div>
+      <div class="kline">
+        <div class="kline-head">Ma sélection <span class="kmsg" id="kmsg">10 numéros maximum</span></div>
+        <div class="kpicks" id="pickRow"></div>
+      </div>
     </section>
     <section id="tab-regles" hidden>
       <div id="reglesList"></div>
@@ -601,7 +693,7 @@ let timer = null;
 let currentTab = 'keno';
 const loadedOnce = { keno:false, loto:false, quatro:false, gen:false, communs:false, regles:false };
 const COM_N = 4;                                   // onglet Communs : nombre de tirages comparés
-const NO_AUTO = new Set(['gen', 'pattern', 'archive', 'regles']);   // onglets sans rafraîchissement auto
+const NO_AUTO = new Set(['gen', 'archive', 'regles', 'grille']);   // onglets sans rafraîchissement auto
 let lastLoad = 0;
 // N'écrit le statut que si l'onglet qui a lancé le chargement est toujours affiché
 // (sinon un chargement lent écraserait le statut de l'onglet ouvert entre-temps).
@@ -613,10 +705,10 @@ const TABS = {
   loto:   { name:'LOTO',   tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · lundi, mercredi et samedi à 21h' },
   quatro: { name:'QUATRO', tail:'MAROC', sub:'Source : eloterie.ma · heure du Maroc · un tirage par heure (09h → minuit)' },
   gen:    { name:'RANDOM', tail:'',      sub:'générateur local de grilles aléatoires · Keno (1–80) · Loto (1–49) · Quatro (0–9)' },
-  pattern:{ name:'PATTERN', tail:'',     sub:'analyse statistique des 100 derniers tirages Keno · expérience ludique' },
   archive:{ name:'ARCHIVE', tail:'',     sub:'base locale de 15 012 tirages Keno (03/03 → 11/07/2026) · aucune requête réseau' },
   communs:{ name:'COMMUNS', tail:'',     sub:'numéros Keno communs aux 4 derniers tirages · actualisation chaque minute' },
   regles: { name:'RÈGLES',  tail:'',     sub:'5 grilles Keno de 10 numéros générées selon vos règles · aucune requête réseau' },
+  grille: { name:'GRILLE',  tail:'',     sub:'clique sur tes numéros de 1 à 80 · clique à nouveau pour en retirer un' },
 };
 
 function ball(n, hot, cls){
@@ -1004,6 +1096,102 @@ function renderGen(game){
     + ' · générées à ' + new Date().toLocaleTimeString('fr-FR');
 }
 
+/* ---------- GRILLE : sélection manuelle de numéros Keno (1 à 80) ---------- */
+// Numéros choisis, dans l'ordre des clics. La grille démarre vide à chaque ouverture de la page.
+let picks = [];
+try { localStorage.removeItem('picks'); } catch (e) {}   // nettoie l'ancienne sauvegarde
+
+// 80 boutons : 10 colonnes × 8 lignes (1–10, 11–20, …, 71–80)
+function buildKgrid(){
+  const grid = $('#kgrid');
+  if (grid.childElementCount) return;
+  for (let n = 1; n <= 80; n++){
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'kbtn' + (picks.includes(n) ? ' on' : '');
+    b.textContent = n;
+    b.dataset.n = n;
+    b.setAttribute('aria-pressed', picks.includes(n));
+    grid.appendChild(b);
+  }
+  grid.onclick = e => {
+    const b = e.target.closest('.kbtn');
+    if (b) togglePick(+b.dataset.n, b);
+  };
+}
+const PICK_MAX = 10;   // comme une grille Keno : 10 numéros au maximum
+
+// clic : la boule s'enfonce et tombe à sa place dans la ligne du dessous ; second clic : elle ressort et la quitte
+function togglePick(n, btn){
+  const i = picks.indexOf(n);
+  const adding = i < 0;
+  if (adding && picks.length >= PICK_MAX){ flashLimit(btn); return; }
+  if (adding) picks.push(n); else picks.splice(i, 1);
+  btn.classList.toggle('on', adding);
+  btn.setAttribute('aria-pressed', adding);
+  renderPicks(adding ? n : null, adding ? btn : null);
+}
+// 11e numéro refusé : la boule tremble et le message « 10 numéros maximum » s'affiche
+let kmsgTimer = null;
+function flashLimit(btn){
+  btn.classList.remove('nope'); void btn.offsetWidth; btn.classList.add('nope');
+  const m = $('#kmsg');
+  m.classList.add('show');
+  clearTimeout(kmsgTimer);
+  kmsgTimer = setTimeout(() => m.classList.remove('show'), 1800);
+}
+function renderPicks(added, fromBtn){
+  const row = $('#pickRow');
+  row.innerHTML = '';
+  if (!picks.length)
+    row.innerHTML = '<div class="kempty">Clique sur jusqu\'à ' + PICK_MAX + ' numéros de la grille pour composer ton tirage.</div>';
+  let newBall = null;
+  for (const n of picks){
+    const b = document.createElement('div');
+    b.className = 'kpick';
+    b.textContent = n;
+    row.appendChild(b);
+    if (n === added) newBall = b;
+  }
+  $('#pickCount').innerHTML = picks.length + '<small>/' + PICK_MAX + '</small>';
+  $('#kgrid').classList.toggle('full', picks.length >= PICK_MAX);
+  if (newBall && fromBtn) dropBall(newBall, fromBtn);
+  updateKClock();
+}
+// La boule part de sa case dans la grille et tombe (accélération comme la pesanteur) jusqu'à sa place
+// dans la ligne, puis rebondit légèrement. Animation « FLIP » : on part de l'écart entre les deux positions.
+function dropBall(ball, fromBtn){
+  if (!ball.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = fromBtn.getBoundingClientRect(), b = ball.getBoundingClientRect();
+  const dx = (a.left + a.width / 2) - (b.left + b.width / 2);
+  const dy = (a.top + a.height / 2) - (b.top + b.height / 2);
+  const s = a.width / b.width;
+  const frames = [];
+  for (let k = 0; k <= 10; k++){
+    const t = k / 10;
+    frames.push({ offset: t * 0.8,
+      transform: `translate(${dx * (1 - t)}px, ${dy * (1 - t * t)}px) scale(${s + (1 - s) * t})` });
+  }
+  frames.push({ offset: 0.9, transform: 'translate(0, -7px) scale(1)' });
+  frames.push({ offset: 1,   transform: 'translate(0, 0) scale(1)' });
+  ball.animate(frames, { duration: 620, easing: 'linear' });
+}
+// date et heure du Maroc dans le panneau (format 1/12/2026 · 22:53)
+function updateKClock(){
+  const p = marocPartsOf(new Date());
+  $('#kdate').textContent = p.D + '/' + p.M + '/' + p.Y;
+  $('#ktime').textContent = String(p.H).padStart(2, '0') + ':' + String(p.Min).padStart(2, '0');
+}
+setInterval(() => { if (currentTab === 'grille') updateKClock(); }, 15000);
+function clearPicks(){
+  picks = [];
+  document.querySelectorAll('#kgrid .kbtn.on').forEach(b => {
+    b.classList.remove('on');
+    b.setAttribute('aria-pressed', false);
+  });
+  renderPicks();
+}
+
 /* ---------- RÈGLES : grilles Keno de 10 numéros générées sous contraintes ---------- */
 const isFav = n => (n >= 20 && n <= 29) || (n >= 40 && n <= 49) || (n >= 60 && n <= 69);
 const FAV_WEIGHT = 1.5;         // vingtaines, quarantaines, soixantaines : 1,5× plus de chances
@@ -1103,123 +1291,6 @@ function renderRegles(){
   box.appendChild(leg);
   loadedOnce.regles = true;
   setStatus('regles', REG_COUNT + ' grilles générées à ' + new Date().toLocaleTimeString('fr-FR'));
-}
-
-/* ---------- ANALYSE DE PATTERNS (Keno, 100 derniers tirages) ---------- */
-// Les numéros arrivent triés (pas d'ordre d'extraction dans l'API) : on mesure donc les
-// régularités ENTRE tirages successifs, et on en tire un score composite — pour le jeu.
-async function analyzePatterns(){
-  const btn = $('#patAnalyze'), out = $('#patOut'), msg = $('#patMsg');
-  btn.disabled = true;
-  msg.innerHTML = '<span class="spin"></span> récupération de 100 tirages (~12 requêtes, quelques secondes)…';
-  let res;
-  try { res = await collectLatest(100); }
-  catch (e){ msg.textContent = 'Erreur réseau : ' + e.message; btn.disabled = false; return; }
-  btn.disabled = false;
-  const chron = res.draws.slice().reverse();   // ordre chronologique
-  const N = chron.length;
-  if (N < 30){ msg.textContent = 'Pas assez de tirages disponibles (' + N + ').'; return; }
-  msg.textContent = N + ' tirages analysés · maj ' + new Date().toLocaleTimeString('fr-FR');
-  const sets = chron.map(d => new Set(d.numbers));
-
-  // 1) répétitions d'un tirage au suivant (attendu au hasard : 20×20/80 = 5.00)
-  let repSum = 0;
-  for (let i = 0; i < N - 1; i++){
-    let c = 0; for (const x of sets[i+1]) if (sets[i].has(x)) c++;
-    repSum += c;
-  }
-  const repMoy = repSum / (N - 1);
-
-  // 2) test inter-tirages de « le 80 appelle les petits » : nb de 1-9 au tirage suivant
-  const a80 = [], s80 = [];
-  for (let i = 0; i < N - 1; i++){
-    const small = [...sets[i+1]].filter(x => x <= 9).length;
-    (sets[i].has(80) ? a80 : s80).push(small);
-  }
-  const moy = t => t.length ? t.reduce((x,y) => x + y, 0) / t.length : 0;
-
-  // 3) paires sorties ensemble (attendu par paire : N×20×19/(80×79) ≈ 6)
-  const pair = new Map();
-  for (const s of sets){
-    const arr = [...s].sort((a,b) => a - b);
-    for (let i = 0; i < arr.length; i++)
-      for (let j = i + 1; j < arr.length; j++){
-        const k = arr[i] * 100 + arr[j];
-        pair.set(k, (pair.get(k) || 0) + 1);
-      }
-  }
-  let bestK = 0, bestC = 0;
-  for (const [k, c] of pair) if (c > bestC){ bestC = c; bestK = k; }
-  const expPair = N * (20 * 19) / (80 * 79);
-
-  // 4) retards et fréquences
-  const lastIdx = {}, freq = {};
-  for (let n = 1; n <= 80; n++){ lastIdx[n] = -1; freq[n] = 0; }
-  sets.forEach((s, i) => { for (const n of s){ lastIdx[n] = i; freq[n]++; } });
-  const retard = {};
-  for (let n = 1; n <= 80; n++) retard[n] = (N - 1) - lastIdx[n] + (lastIdx[n] < 0 ? 1 : 0);
-  let topRetN = 1; for (let n = 1; n <= 80; n++) if (retard[n] > retard[topRetN]) topRetN = n;
-  const expFreq = N * 20 / 80;
-  const sd = Math.sqrt(Object.values(freq).reduce((t, c) => t + (c - expFreq) * (c - expFreq), 0) / 80);
-
-  // 5) score composite → 10 numéros proposés
-  const last = sets[N - 1];
-  const cooc = {};
-  for (let n = 1; n <= 80; n++){
-    let t = 0;
-    for (const m of last){
-      if (m === n) continue;
-      t += pair.get(Math.min(n, m) * 100 + Math.max(n, m)) || 0;
-    }
-    cooc[n] = t;
-  }
-  const maxRet = Math.max(...Object.values(retard)) || 1;
-  const cv = Object.values(cooc), cMin = Math.min(...cv), cMax = Math.max(...cv);
-  const fv = Object.values(freq), fMin = Math.min(...fv), fMax = Math.max(...fv);
-  const scored = [];
-  for (let n = 1; n <= 80; n++){
-    const parts = [
-      ['🔁 répété',  0.5 * (last.has(n) ? 1 : 0)],
-      ['⏳ retard',  1.0 * retard[n] / maxRet],
-      ['🤝 paires',  0.9 * (cooc[n] - cMin) / ((cMax - cMin) || 1)],
-      ['🔥 chaud',   0.7 * (freq[n] - fMin) / ((fMax - fMin) || 1)],
-    ];
-    scored.push({ n, score: parts.reduce((t, p) => t + p[1], 0),
-      why: parts.slice().sort((x, y) => y[1] - x[1])[0][0] });
-  }
-  scored.sort((a, b) => b.score - a.score || a.n - b.n);
-  const sug = scored.slice(0, 10).sort((a, b) => a.n - b.n);
-
-  // 10 plus retardataires : les moins sortis sur les N tirages (à égalité, absence la plus longue d'abord)
-  const cold = [];
-  for (let n = 1; n <= 80; n++) cold.push(n);
-  cold.sort((a, b) => freq[a] - freq[b] || retard[b] - retard[a] || a - b);
-  const cold10 = cold.slice(0, 10).sort((a, b) => a - b);
-
-  const card = (v, l) => '<div class="statcard"><div class="sv">' + v + '</div><div class="sl">' + l + '</div></div>';
-  out.innerHTML =
-    '<div class="panel"><div class="phead"><h2>🎱 10 numéros proposés</h2>'
-    + '<span class="fsub">score composite : répétition + retard + paires + fréquence · sous chaque boule, le critère dominant</span></div>'
-    + '<div class="pgrid">' + sug.map(s =>
-        '<div class="pcell"><div class="ball hot">' + s.n + '</div><div class="why">' + s.why + '</div></div>').join('') + '</div>'
-    + '<div class="warn">⚠️ Expérience ludique : comme le montrent les mesures ci-dessous, le Keno se comporte '
-    + 'exactement comme un tirage aléatoire — aucun de ces critères n\'a de pouvoir prédictif. Jouez avec modération.</div></div>'
-    + '<div class="panel"><div class="phead"><h2>⏳ 10 plus retardataires</h2>'
-    + '<span class="fsub">les moins sortis sur les ' + N + ' derniers tirages · sorties sous chaque boule (attendu ≈ ' + expFreq.toFixed(0) + '×)</span></div>'
-    + '<div class="pgrid">' + cold10.map(n =>
-        '<div class="pcell"><div class="ball">' + n + '</div><div class="plab">' + freq[n] + '×</div></div>').join('') + '</div></div>'
-    + '<div class="panel"><div class="phead"><h2>📊 Ce que disent vraiment les ' + N + ' tirages</h2></div><div class="statgrid">'
-    + card(repMoy.toFixed(2) + ' / 5.00', 'numéros repris d\'un tirage au suivant (observé / attendu au hasard) — conforme au hasard pur')
-    + card(moy(a80).toFixed(2) + ' vs ' + moy(s80).toFixed(2),
-        'nombre moyen de numéros 1-9 au tirage suivant, selon que le 80 est sorti (' + a80.length + ' cas) ou non ('
-        + s80.length + ' cas) · attendu : 2.25 dans les deux cas — pas d\'effet « le 80 appelle les petits »')
-    + card(Math.floor(bestK / 100) + ' & ' + (bestK % 100) + ' · ' + bestC + '×',
-        'paire la plus souvent sortie ensemble (attendu ≈ ' + expPair.toFixed(0) + '× par paire) — sur 3 160 paires possibles, de tels écarts apparaissent par pur hasard')
-    + card('n° ' + topRetN + ' · ' + retard[topRetN] + ' tirages',
-        'numéro le plus en retard — avec 80 numéros, des absences de 15 à 20 tirages sont statistiquement normales')
-    + card(sd.toFixed(1) + ' vs 4.3',
-        'écart-type des fréquences observé vs théorique d\'un tirage parfaitement uniforme — équilibre normal')
-    + '</div></div>';
 }
 
 /* ---------- ARCHIVE (base locale embarquée, aucune requête réseau) ---------- */
@@ -1400,12 +1471,14 @@ function switchTab(tab){
   $('#bar-gen').hidden = (tab !== 'gen');
   $('#bar-communs').hidden = (tab !== 'communs');
   $('#bar-regles').hidden = (tab !== 'regles');
+  $('#bar-grille').hidden = (tab !== 'grille');
   $('#autorow').hidden = NO_AUTO.has(tab);
   $('#status').textContent = '';
   if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
   else if (tab === 'regles'){ if (!loadedOnce.regles) renderRegles(); }
+  else if (tab === 'grille'){ buildKgrid(); renderPicks(); }
   else if (tab === 'archive'){ renderArchive(); }   // recalcule le prochain créneau à chaque ouverture
-  else if (tab !== 'pattern' && !loadedOnce[tab]) loadActive();
+  else if (!loadedOnce[tab]) loadActive();
 }
 
 // Actualisation automatique fixe : une fois par minute, uniquement l'onglet actif et
@@ -1431,9 +1504,9 @@ $('#genKeno').onclick = () => renderGen('keno');
 $('#genLoto').onclick = () => renderGen('loto');
 $('#genQuatro').onclick = () => renderGen('quatro');
 $('#genCount').onchange = () => renderGen('keno');
-$('#patAnalyze').onclick = analyzePatterns;
 $('#archRefresh').onclick = renderArchive;
 $('#reglesGen').onclick = renderRegles;
+$('#pickClear').onclick = clearPicks;
 
 let savedTab = null;
 try { savedTab = localStorage.getItem('tab'); } catch (e) {}
