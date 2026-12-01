@@ -37,6 +37,10 @@
     --neon:#ff6ad5; --neonrgb:255,106,213;
     --ball1:#5e1448; --ball2:#330a27; --ball3:#1a0413;
   }
+  body.theme-regles {
+    --neon:#6a8cff; --neonrgb:106,140,255;
+    --ball1:#1a2a66; --ball2:#0e173a; --ball3:#070b1e;
+  }
   body.theme-communs {
     --neon:#d4ff3d; --neonrgb:212,255,61;
     --ball1:#4a5e14; --ball2:#28330a; --ball3:#141a04;
@@ -78,6 +82,14 @@
   .tab[data-tab="pattern"]{ --tc:#ffb84d; --tcr:255,184,77; }
   .tab[data-tab="archive"]{ --tc:#ff6ad5; --tcr:255,106,213; }
   .tab[data-tab="communs"]{ --tc:#d4ff3d; --tcr:212,255,61; }
+  .tab[data-tab="regles"] { --tc:#6a8cff; --tcr:106,140,255; }
+
+  /* onglet Règles : explication des contraintes sous chaque grille */
+  .rnote { margin-top:10px; display:flex; flex-direction:column; gap:3px; color:var(--muted); font-size:.74rem; line-height:1.4; }
+  .rnote .ok { color:#7dffb0; font-weight:700; }
+  .rnote b { color:var(--txt); font-weight:600; }
+  .rules { margin:8px 0 0; padding-left:18px; color:var(--txt); font-size:.82rem; line-height:1.55; }
+  .rules li span { color:var(--muted); }
   .tab:hover { color:var(--txt); }
   .tab.active {
     color:var(--tc); border-color:var(--tc);
@@ -307,6 +319,7 @@
     <button class="tab" data-tab="pattern">Pattern</button>
     <button class="tab" data-tab="archive">Archive</button>
     <button class="tab" data-tab="communs">Communs</button>
+    <button class="tab" data-tab="regles">Règles</button>
   </nav>
 
   <!-- barre de contrôle commune aux trois jeux -->
@@ -337,6 +350,10 @@
   </div>
 
   <!-- barre de l'onglet Communs (nombre de tirages fixe : 4) -->
+  <!-- barre de l'onglet Règles -->
+  <div class="bar" id="bar-regles" hidden>
+    <button class="primary" id="reglesGen">🎲 Générer 5 grilles</button>
+  </div>
   <div class="bar" id="bar-communs" hidden>
     <button class="primary refresh">Actualiser</button>
   </div>
@@ -377,6 +394,9 @@
         <button class="primary" id="archRefresh">🎲 Rafraîchir</button>
       </div>
       <div id="archList"></div>
+    </section>
+    <section id="tab-regles" hidden>
+      <div id="reglesList"></div>
     </section>
     <section id="tab-communs" hidden>
       <div id="comList"><div class="empty">Chargement…</div></div>
@@ -579,9 +599,9 @@ const $ = s => document.querySelector(s);
 const DOW = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
 let timer = null;
 let currentTab = 'keno';
-const loadedOnce = { keno:false, loto:false, quatro:false, gen:false, communs:false };
+const loadedOnce = { keno:false, loto:false, quatro:false, gen:false, communs:false, regles:false };
 const COM_N = 4;                                   // onglet Communs : nombre de tirages comparés
-const NO_AUTO = new Set(['gen', 'pattern', 'archive']);   // onglets sans rafraîchissement auto
+const NO_AUTO = new Set(['gen', 'pattern', 'archive', 'regles']);   // onglets sans rafraîchissement auto
 let lastLoad = 0;
 // N'écrit le statut que si l'onglet qui a lancé le chargement est toujours affiché
 // (sinon un chargement lent écraserait le statut de l'onglet ouvert entre-temps).
@@ -596,6 +616,7 @@ const TABS = {
   pattern:{ name:'PATTERN', tail:'',     sub:'analyse statistique des 100 derniers tirages Keno · expérience ludique' },
   archive:{ name:'ARCHIVE', tail:'',     sub:'base locale de 15 012 tirages Keno (03/03 → 11/07/2026) · aucune requête réseau' },
   communs:{ name:'COMMUNS', tail:'',     sub:'numéros Keno communs aux 4 derniers tirages · actualisation chaque minute' },
+  regles: { name:'RÈGLES',  tail:'',     sub:'5 grilles Keno de 10 numéros générées selon vos règles · aucune requête réseau' },
 };
 
 function ball(n, hot, cls){
@@ -983,6 +1004,107 @@ function renderGen(game){
     + ' · générées à ' + new Date().toLocaleTimeString('fr-FR');
 }
 
+/* ---------- RÈGLES : grilles Keno de 10 numéros générées sous contraintes ---------- */
+const isFav = n => (n >= 20 && n <= 29) || (n >= 40 && n <= 49) || (n >= 60 && n <= 69);
+const FAV_WEIGHT = 1.5;         // vingtaines, quarantaines, soixantaines : 1,5× plus de chances
+const REG_SIZE = 10, REG_COUNT = 5;
+
+// réel uniforme dans [0,1) via le générateur cryptographique du navigateur
+function cryptoRand(){
+  const b = new Uint32Array(1);
+  crypto.getRandomValues(b);
+  return b[0] / 4294967296;
+}
+// `size` numéros distincts de 1 à 80, tirés un par un avec un poids FAV_WEIGHT pour les favoris.
+function weightedGrid(size){
+  const pool = Array.from({ length:80 }, (_, i) => i + 1);
+  const out = [];
+  while (out.length < size){
+    let total = 0;
+    for (const n of pool) total += isFav(n) ? FAV_WEIGHT : 1;
+    let r = cryptoRand() * total, k = 0;
+    for (; k < pool.length - 1; k++){
+      r -= isFav(pool[k]) ? FAV_WEIGHT : 1;
+      if (r < 0) break;
+    }
+    out.push(pool.splice(k, 1)[0]);
+  }
+  return out.sort((a, b) => a - b);
+}
+// Vérifie les deux règles sur une grille triée.
+//  1) un numéro 71–80 présent  =>  2 à 5 numéros de 1 à 9
+//  2) deux numéros 11–19 (ou plus) => un autre numéro de la grille strictement entre le plus petit et le plus grand
+function ruleCheck(nums){
+  const high = nums.filter(n => n >= 71);
+  const low  = nums.filter(n => n <= 9);
+  const teen = nums.filter(n => n >= 11 && n <= 19);
+  const r1 = !high.length || (low.length >= 2 && low.length <= 5);
+  const r2 = teen.length < 2 || nums.some(n => n > teen[0] && n < teen[teen.length - 1]);
+  return { ok: r1 && r2, high, low, teen };
+}
+// Tire des grilles pondérées jusqu'à en trouver une qui respecte les règles.
+function genRuleGrid(){
+  for (let t = 0; t < 50000; t++){
+    const g = weightedGrid(REG_SIZE);
+    if (ruleCheck(g).ok) return g;
+  }
+  throw new Error('aucune grille valide trouvée');
+}
+
+function renderRegles(){
+  const box = $('#reglesList');
+  box.innerHTML = '';
+  const grids = [];
+  const key = g => g.join(',');
+  while (grids.length < REG_COUNT){
+    const g = genRuleGrid();
+    if (!grids.some(x => key(x) === key(g))) grids.push(g);   // 5 grilles toutes différentes
+  }
+  grids.forEach((g, gi) => {
+    const chk = ruleCheck(g);
+    const fav = g.filter(isFav).length;
+    const card = document.createElement('div');
+    card.className = 'panel draw' + (gi === 0 ? ' newest' : '');
+    const head = document.createElement('div'); head.className = 'dhead';
+    const left = document.createElement('div'); left.className = 'did';
+    left.innerHTML = 'Grille <span class="num">' + (gi + 1) + '</span>';
+    const right = document.createElement('div'); right.className = 'dtime';
+    right.innerHTML = '<b>' + fav + '</b> favori' + (fav > 1 ? 's' : '') + ' (20·40·60)';
+    head.appendChild(left); head.appendChild(right);
+    const balls = document.createElement('div'); balls.className = 'balls';
+    g.forEach((n, i) => {
+      const cls = n >= 71 ? 'c8' : (n <= 9 ? 'c7' : (n >= 11 && n <= 19 ? 'c6' : ''));
+      const b = ball(n, false, cls);
+      b.style.animation = 'pop .35s cubic-bezier(.2,1.4,.4,1) both';
+      b.style.animationDelay = (gi * 90 + i * 35) + 'ms';
+      balls.appendChild(b);
+    });
+    const note = document.createElement('div'); note.className = 'rnote';
+    const r1 = chk.high.length
+      ? '<span><span class="ok">✓</span> 71–80 : <b>' + chk.high.join(', ') + '</b> → ' + chk.low.length
+        + ' numéros de 1 à 9 (<b>' + chk.low.join(', ') + '</b>)</span>'
+      : '<span>· aucun numéro de 71 à 80' + (chk.low.length ? ' · 1–9 : <b>' + chk.low.join(', ') + '</b>' : '') + '</span>';
+    const r2 = chk.teen.length >= 2
+      ? '<span><span class="ok">✓</span> 11–19 : <b>' + chk.teen.join(' < ') + '</b> → numéro(s) entre '
+        + chk.teen[0] + ' et ' + chk.teen[chk.teen.length - 1] + '</span>'
+      : '<span>· ' + (chk.teen.length ? 'un seul numéro de 11 à 19 (<b>' + chk.teen[0] + '</b>)' : 'aucun numéro de 11 à 19') + '</span>';
+    note.innerHTML = r1 + r2;
+    card.appendChild(head); card.appendChild(balls); card.appendChild(note);
+    box.appendChild(card);
+  });
+  const leg = document.createElement('div'); leg.className = 'panel';
+  leg.innerHTML = '<div class="archlegend" style="margin-top:0">'
+    + '<span><span class="dot" style="background:#ff6ad5"></span>71–80</span>'
+    + '<span><span class="dot" style="background:#ffd166"></span>1–9</span>'
+    + '<span><span class="dot" style="background:#4dd9ff"></span>11–19</span>'
+    + '<span><span class="dot" style="background:var(--neon)"></span>autres numéros</span></div>'
+    + '<div class="warn">⚠️ Ces règles sont des choix de jeu : chaque tirage Keno est aléatoire et indépendant, '
+    + 'aucune grille n\'a plus de chances qu\'une autre de gagner. Jouez avec modération.</div>';
+  box.appendChild(leg);
+  loadedOnce.regles = true;
+  setStatus('regles', REG_COUNT + ' grilles générées à ' + new Date().toLocaleTimeString('fr-FR'));
+}
+
 /* ---------- ANALYSE DE PATTERNS (Keno, 100 derniers tirages) ---------- */
 // Les numéros arrivent triés (pas d'ordre d'extraction dans l'API) : on mesure donc les
 // régularités ENTRE tirages successifs, et on en tire un score composite — pour le jeu.
@@ -1277,9 +1399,11 @@ function switchTab(tab){
   $('#bar-draws').hidden = !['keno', 'loto', 'quatro'].includes(tab);
   $('#bar-gen').hidden = (tab !== 'gen');
   $('#bar-communs').hidden = (tab !== 'communs');
+  $('#bar-regles').hidden = (tab !== 'regles');
   $('#autorow').hidden = NO_AUTO.has(tab);
   $('#status').textContent = '';
   if (tab === 'gen'){ if (!loadedOnce.gen) renderGen('keno'); }
+  else if (tab === 'regles'){ if (!loadedOnce.regles) renderRegles(); }
   else if (tab === 'archive'){ renderArchive(); }   // recalcule le prochain créneau à chaque ouverture
   else if (tab !== 'pattern' && !loadedOnce[tab]) loadActive();
 }
@@ -1309,6 +1433,7 @@ $('#genQuatro').onclick = () => renderGen('quatro');
 $('#genCount').onchange = () => renderGen('keno');
 $('#patAnalyze').onclick = analyzePatterns;
 $('#archRefresh').onclick = renderArchive;
+$('#reglesGen').onclick = renderRegles;
 
 let savedTab = null;
 try { savedTab = localStorage.getItem('tab'); } catch (e) {}
